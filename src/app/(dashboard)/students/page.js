@@ -1,0 +1,235 @@
+"use client";
+
+import { useEffect, useState, useCallback } from "react";
+import { Plus, Pencil, Trash2, Eye, Search, Loader2 } from "lucide-react";
+import PageHeader from "@/components/ui/PageHeader";
+import { Card } from "@/components/ui/Card";
+import Button from "@/components/ui/Button";
+import Modal from "@/components/ui/Modal";
+import { Input, Select } from "@/components/ui/Field";
+import { SHIFTS } from "@/lib/schedule";
+
+const empty = { name: "", lcid: "", phone: "", semester: "1", course: "", faculty: "", shift: "Morning" };
+
+export default function StudentsPage() {
+  const [students, setStudents] = useState([]);
+  const [courses, setCourses] = useState([]);
+  const [faculties, setFaculties] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  const [q, setQ] = useState("");
+  const [fCourse, setFCourse] = useState("");
+  const [fSemester, setFSemester] = useState("");
+  const [fFaculty, setFFaculty] = useState("");
+  const [fShift, setFShift] = useState("");
+
+  const [modal, setModal] = useState(false);
+  const [editing, setEditing] = useState(null);
+  const [form, setForm] = useState(empty);
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [viewing, setViewing] = useState(null);
+
+  const load = useCallback(async () => {
+    const params = new URLSearchParams();
+    if (q) params.set("q", q);
+    if (fCourse) params.set("course", fCourse);
+    if (fSemester) params.set("semester", fSemester);
+    if (fFaculty) params.set("faculty", fFaculty);
+    if (fShift) params.set("shift", fShift);
+    const res = await (await fetch(`/api/students?${params}`)).json();
+    if (res.success) {
+      setStudents(res.data);
+      setFaculties(res.faculties || []);
+    }
+    setLoading(false);
+  }, [q, fCourse, fSemester, fFaculty, fShift]);
+
+  useEffect(() => {
+    const t = setTimeout(load, 250); // small delay while typing in search
+    return () => clearTimeout(t);
+  }, [load]);
+
+  useEffect(() => {
+    fetch("/api/courses").then((r) => r.json()).then((r) => r.success && setCourses(r.data));
+  }, []);
+
+  function openAdd() {
+    setEditing(null);
+    setForm({ ...empty, course: courses[0]?._id || "" });
+    setError("");
+    setModal(true);
+  }
+
+  function openEdit(s) {
+    setEditing(s);
+    setForm({
+      name: s.name,
+      lcid: s.lcid,
+      phone: s.phone,
+      semester: String(s.semester),
+      course: s.course?._id || "",
+      faculty: s.faculty,
+      shift: s.shift || "Morning",
+    });
+    setError("");
+    setModal(true);
+  }
+
+  async function save(e) {
+    e.preventDefault();
+    setSaving(true);
+    setError("");
+    const res = await (
+      await fetch(editing ? `/api/students/${editing._id}` : "/api/students", {
+        method: editing ? "PUT" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...form, semester: Number(form.semester) }),
+      })
+    ).json();
+    setSaving(false);
+    if (!res.success) return setError(res.error);
+    setModal(false);
+    load();
+  }
+
+  async function remove(s) {
+    if (!confirm(`Delete ${s.name}? Their attendance records will also be deleted.`)) return;
+    const res = await (await fetch(`/api/students/${s._id}`, { method: "DELETE" })).json();
+    if (!res.success) return alert(res.error);
+    load();
+  }
+
+  return (
+    <div>
+      <PageHeader
+        title="Students"
+        description="Register and manage student records."
+        action={
+          <Button onClick={openAdd} disabled={courses.length === 0}>
+            <Plus size={16} /> Add Student
+          </Button>
+        }
+      />
+
+      {courses.length === 0 && (
+        <div className="mb-4 p-3 rounded-lg border border-neutral-300 bg-neutral-100 text-sm">
+          No courses available yet. Ask an admin to add courses (or assign them to you) first.
+        </div>
+      )}
+
+      <Card className="p-4 mb-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+          <div className="relative">
+            <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400" />
+            <input
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="Search name or LCID"
+              className="w-full pl-9 pr-3 py-2 border border-neutral-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-black"
+            />
+          </div>
+          <Select value={fCourse} onChange={(e) => setFCourse(e.target.value)}>
+            <option value="">All courses</option>
+            {courses.map((c) => <option key={c._id} value={c._id}>{c.name}</option>)}
+          </Select>
+          <Select value={fSemester} onChange={(e) => setFSemester(e.target.value)}>
+            <option value="">All semesters</option>
+            {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => <option key={n} value={n}>Semester {n}</option>)}
+          </Select>
+          <Select value={fFaculty} onChange={(e) => setFFaculty(e.target.value)}>
+            <option value="">All faculties</option>
+            {faculties.map((f) => <option key={f} value={f}>{f}</option>)}
+          </Select>
+          <Select value={fShift} onChange={(e) => setFShift(e.target.value)}>
+            <option value="">All shifts</option>
+            {SHIFTS.map((s) => <option key={s} value={s}>{s}</option>)}
+          </Select>
+        </div>
+      </Card>
+
+      <Card className="overflow-x-auto">
+        {loading ? (
+          <div className="flex justify-center py-16 text-neutral-500"><Loader2 className="animate-spin" /></div>
+        ) : students.length === 0 ? (
+          <p className="text-center text-sm text-neutral-500 py-16">No students found.</p>
+        ) : (
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="text-left text-neutral-500 border-b border-neutral-200">
+                <th className="p-4 font-medium">Name</th>
+                <th className="p-4 font-medium">LCID</th>
+                <th className="p-4 font-medium">Course</th>
+                <th className="p-4 font-medium">Semester</th>
+                <th className="p-4 font-medium">Shift</th>
+                <th className="p-4 font-medium">Faculty</th>
+                <th className="p-4 font-medium text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {students.map((s) => (
+                <tr key={s._id} className="border-b border-neutral-100 last:border-0">
+                  <td className="p-4 font-medium">{s.name}</td>
+                  <td className="p-4">{s.lcid}</td>
+                  <td className="p-4">{s.course?.name}</td>
+                  <td className="p-4">{s.semester}</td>
+                  <td className="p-4">{s.shift || "Morning"}</td>
+                  <td className="p-4">{s.faculty}</td>
+                  <td className="p-4">
+                    <div className="flex justify-end gap-1">
+                      <Button variant="ghost" size="sm" onClick={() => setViewing(s)} title="View"><Eye size={14} /></Button>
+                      <Button variant="ghost" size="sm" onClick={() => openEdit(s)} title="Edit"><Pencil size={14} /></Button>
+                      <Button variant="ghost" size="sm" onClick={() => remove(s)} title="Delete"><Trash2 size={14} /></Button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </Card>
+
+      {/* Add / Edit */}
+      <Modal open={modal} onClose={() => setModal(false)} title={editing ? "Edit Student" : "Add Student"}>
+        <form onSubmit={save} className="space-y-4">
+          {error && <div className="p-3 rounded-lg border border-red-200 bg-red-50 text-red-700 text-sm">{error}</div>}
+          <Input label="Student name" required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+          <Input label="LCID" required value={form.lcid} onChange={(e) => setForm({ ...form, lcid: e.target.value })} />
+          <Input label="Phone number" required value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+          <div className="grid grid-cols-2 gap-3">
+            <Select label="Semester" value={form.semester} onChange={(e) => setForm({ ...form, semester: e.target.value })}>
+              {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => <option key={n} value={n}>Semester {n}</option>)}
+            </Select>
+            <Select label="Course" required value={form.course} onChange={(e) => setForm({ ...form, course: e.target.value })}>
+              {courses.map((c) => <option key={c._id} value={c._id}>{c.name}</option>)}
+            </Select>
+          </div>
+          <Select label="Shift" value={form.shift} onChange={(e) => setForm({ ...form, shift: e.target.value })}>
+            <option value="Morning">Morning</option>
+            <option value="Day">Day</option>
+          </Select>
+          <Input label="Faculty" required value={form.faculty} onChange={(e) => setForm({ ...form, faculty: e.target.value })} placeholder="e.g. Multimedia" />
+          <div className="flex justify-end gap-2 pt-2">
+            <Button type="button" variant="secondary" onClick={() => setModal(false)}>Cancel</Button>
+            <Button type="submit" disabled={saving}>{saving ? "Saving..." : "Save"}</Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Details */}
+      <Modal open={!!viewing} onClose={() => setViewing(null)} title="Student Details">
+        {viewing && (
+          <dl className="grid grid-cols-3 gap-y-3 text-sm">
+            <dt className="text-neutral-500">Name</dt><dd className="col-span-2 font-medium">{viewing.name}</dd>
+            <dt className="text-neutral-500">LCID</dt><dd className="col-span-2">{viewing.lcid}</dd>
+            <dt className="text-neutral-500">Phone</dt><dd className="col-span-2">{viewing.phone}</dd>
+            <dt className="text-neutral-500">Course</dt><dd className="col-span-2">{viewing.course?.name}</dd>
+            <dt className="text-neutral-500">Semester</dt><dd className="col-span-2">{viewing.semester}</dd>
+            <dt className="text-neutral-500">Shift</dt><dd className="col-span-2">{viewing.shift || "Morning"}</dd>
+            <dt className="text-neutral-500">Faculty</dt><dd className="col-span-2">{viewing.faculty}</dd>
+          </dl>
+        )}
+      </Modal>
+    </div>
+  );
+}
