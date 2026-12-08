@@ -43,17 +43,8 @@ export async function proxy(request) {
     return NextResponse.redirect(new URL("/dashboard", request.url));
   }
 
-  // Page-level convenience redirects. The APIs enforce the real permissions.
-  const role = payload?.role;
-  const isAdminRole = role === "admin" || role === "superadmin";
-
-  if (payload && !isAdminRole && pathname.startsWith("/teachers")) {
-    return NextResponse.redirect(new URL("/dashboard", request.url));
-  }
-  if (payload && role !== "superadmin" && pathname.startsWith("/admins")) {
-    return NextResponse.redirect(new URL("/dashboard", request.url));
-  }
-
+  // Roles and permissions are NOT checked here, because the token can be stale.
+  // The APIs check the real role from the database on every request.
   return NextResponse.next();
 }
 
