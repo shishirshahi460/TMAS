@@ -5,7 +5,7 @@ import Attendance from "@/models/Attendance";
 import { requireAdmin } from "@/lib/auth";
 
 export async function PUT(request, { params }) {
-  const { error } = await requireAdmin();
+  const { error } = await requireAdmin("manage_timetable");
   if (error) return error;
   try {
     const { id } = await params;
@@ -38,7 +38,7 @@ export async function PUT(request, { params }) {
 }
 
 export async function DELETE(request, { params }) {
-  const { error } = await requireAdmin();
+  const { error } = await requireAdmin("manage_timetable");
   if (error) return error;
   try {
     const { id } = await params;

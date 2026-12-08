@@ -30,7 +30,7 @@ export default function CoursesPage() {
 
   useEffect(() => {
     load();
-    fetch("/api/auth/me").then((r) => r.json()).then((r) => setIsAdmin(r.user?.role === "admin"));
+    fetch("/api/auth/me").then((r) => r.json()).then((r) => setIsAdmin(!!r.user?.can?.manage_courses));
   }, []);
 
   function openAdd() {

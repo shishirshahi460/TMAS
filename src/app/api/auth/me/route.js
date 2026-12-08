@@ -1,13 +1,11 @@
 import { NextResponse } from "next/server";
-import { getSession } from "@/lib/auth";
+import { requireAuth } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const session = await getSession();
-  if (!session) {
-    return NextResponse.json({ success: false, error: "Not logged in" }, { status: 401 });
-  }
+  const { error, session } = await requireAuth();
+  if (error) return error;
   return NextResponse.json({
     success: true,
     user: {
@@ -15,6 +13,9 @@ export async function GET() {
       name: session.name,
       email: session.email,
       role: session.role,
+      isSuper: session.isSuper,
+      roleLabel: session.roleLabel,
+      can: session.can,
     },
   });
 }

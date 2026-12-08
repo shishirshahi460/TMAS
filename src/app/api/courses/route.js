@@ -34,7 +34,7 @@ export async function GET() {
 }
 
 export async function POST(request) {
-  const { error } = await requireAdmin();
+  const { error } = await requireAdmin("manage_courses");
   if (error) return error;
   try {
     const body = await request.json();

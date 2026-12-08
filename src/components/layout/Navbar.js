@@ -42,7 +42,7 @@ export default function Navbar({ onMenuClick }) {
       <div className="flex items-center gap-3">
         <div className="text-right leading-tight hidden sm:block">
           <p className="text-sm font-medium">{user?.name || "Loading..."}</p>
-          <p className="text-xs text-neutral-500 capitalize">{user?.role || ""}</p>
+          <p className="text-xs text-neutral-500">{user?.roleLabel || ""}</p>
         </div>
         <div className="w-9 h-9 rounded-full bg-neutral-900 text-white flex items-center justify-center text-sm font-semibold">
           {initial}

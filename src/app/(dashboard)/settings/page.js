@@ -183,7 +183,7 @@ export default function SettingsPage() {
               <dt className="text-neutral-500">Email</dt>
               <dd className="col-span-2">{user?.email || "..."}</dd>
               <dt className="text-neutral-500">Role</dt>
-              <dd className="col-span-2 capitalize">{user?.role || "..."}</dd>
+              <dd className="col-span-2">{user?.roleLabel || "..."}</dd>
             </dl>
           </CardBody>
         </Card>
@@ -215,7 +215,7 @@ export default function SettingsPage() {
         </Card>
       </div>
 
-      {user?.role === "admin" && <Timetable />}
+      {user?.can?.manage_timetable && <Timetable />}
     </div>
   );
 }

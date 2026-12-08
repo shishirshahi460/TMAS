@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import bcrypt from "bcryptjs";
 import "./Course";
+import { PERMISSION_KEYS } from "@/lib/roles";
 
 const TeacherSchema = new mongoose.Schema(
   {
@@ -23,15 +24,28 @@ const TeacherSchema = new mongoose.Schema(
       minlength: [6, "Password must be at least 6 characters"],
       select: false,
     },
+    // "superadmin" can only be set directly in the database, never through the API.
     role: {
       type: String,
-      enum: ["admin", "teacher"],
+      enum: ["superadmin", "admin", "teacher"],
       default: "teacher",
     },
+    // Only used for role "admin"
+    permissions: [{ type: String, enum: PERMISSION_KEYS }],
     courses: [{ type: mongoose.Schema.Types.ObjectId, ref: "Course" }],
     isActive: { type: Boolean, default: true },
   },
   { timestamps: true }
+);
+
+// Database-level guarantee: at most ONE superadmin can ever exist.
+TeacherSchema.index(
+  { role: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { role: "superadmin" },
+    name: "single_superadmin",
+  }
 );
 
 // Hash the password whenever it is new or changed

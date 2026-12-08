@@ -7,13 +7,12 @@ import { Card } from "@/components/ui/Card";
 import Button from "@/components/ui/Button";
 import Modal from "@/components/ui/Modal";
 import Badge from "@/components/ui/Badge";
-import { Input, Select } from "@/components/ui/Field";
+import { Input } from "@/components/ui/Field";
 
 const empty = {
   name: "",
   email: "",
   password: "",
-  role: "teacher",
   courses: [],
   isActive: true,
 };
@@ -22,6 +21,7 @@ export default function TeachersPage() {
   const [teachers, setTeachers] = useState([]);
   const [courses, setCourses] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [pageError, setPageError] = useState("");
   const [modal, setModal] = useState(false);
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState(empty);
@@ -31,6 +31,7 @@ export default function TeachersPage() {
   async function load() {
     const res = await (await fetch("/api/teachers")).json();
     if (res.success) setTeachers(res.data);
+    else setPageError(res.error);
     setLoading(false);
   }
 
@@ -52,7 +53,6 @@ export default function TeachersPage() {
       name: t.name,
       email: t.email,
       password: "",
-      role: t.role,
       courses: (t.courses || []).map((c) => c._id),
       isActive: t.isActive,
     });
@@ -101,6 +101,10 @@ export default function TeachersPage() {
         action={<Button onClick={openAdd}><Plus size={16} /> Add Teacher</Button>}
       />
 
+      {pageError && (
+        <div className="mb-4 p-3 rounded-lg border border-red-200 bg-red-50 text-red-700 text-sm">{pageError}</div>
+      )}
+
       <Card className="overflow-x-auto">
         {loading ? (
           <div className="flex justify-center py-16 text-neutral-500"><Loader2 className="animate-spin" /></div>
@@ -112,7 +116,6 @@ export default function TeachersPage() {
               <tr className="text-left text-neutral-500 border-b border-neutral-200">
                 <th className="p-4 font-medium">Name</th>
                 <th className="p-4 font-medium">Email</th>
-                <th className="p-4 font-medium">Role</th>
                 <th className="p-4 font-medium">Courses</th>
                 <th className="p-4 font-medium">Status</th>
                 <th className="p-4 font-medium text-right">Actions</th>
@@ -123,11 +126,8 @@ export default function TeachersPage() {
                 <tr key={t._id} className="border-b border-neutral-100 last:border-0">
                   <td className="p-4 font-medium">{t.name}</td>
                   <td className="p-4">{t.email}</td>
-                  <td className="p-4 capitalize">{t.role}</td>
                   <td className="p-4">
-                    {t.role === "admin"
-                      ? <span className="text-neutral-400">All</span>
-                      : (t.courses || []).map((c) => c.name).join(", ") || <span className="text-neutral-400">None</span>}
+                    {(t.courses || []).map((c) => c.name).join(", ") || <span className="text-neutral-400">None</span>}
                   </td>
                   <td className="p-4">
                     <Badge variant={t.isActive ? "Present" : "Absent"}>
@@ -160,30 +160,24 @@ export default function TeachersPage() {
             value={form.password}
             onChange={(e) => setForm({ ...form, password: e.target.value })}
           />
-          <Select label="Role" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })}>
-            <option value="teacher">Teacher</option>
-            <option value="admin">Admin</option>
-          </Select>
 
-          {form.role === "teacher" && (
-            <div>
-              <p className="block text-sm font-medium mb-1.5">Assigned courses</p>
-              <div className="space-y-2 border border-neutral-200 rounded-lg p-3">
-                {courses.length === 0 && <p className="text-sm text-neutral-500">No courses available.</p>}
-                {courses.map((c) => (
-                  <label key={c._id} className="flex items-center gap-2 text-sm cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={form.courses.includes(c._id)}
-                      onChange={() => toggleCourse(c._id)}
-                      className="accent-black"
-                    />
-                    {c.name}
-                  </label>
-                ))}
-              </div>
+          <div>
+            <p className="block text-sm font-medium mb-1.5">Assigned courses</p>
+            <div className="space-y-2 border border-neutral-200 rounded-lg p-3">
+              {courses.length === 0 && <p className="text-sm text-neutral-500">No courses available.</p>}
+              {courses.map((c) => (
+                <label key={c._id} className="flex items-center gap-2 text-sm cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={form.courses.includes(c._id)}
+                    onChange={() => toggleCourse(c._id)}
+                    className="accent-black"
+                  />
+                  {c.name}
+                </label>
+              ))}
             </div>
-          )}
+          </div>
 
           <label className="flex items-center gap-2 text-sm cursor-pointer">
             <input

@@ -3,7 +3,6 @@ import { jwtVerify } from "jose";
 
 const COOKIE_NAME = "tmas_token";
 
-// Pages and APIs anyone can open without logging in.
 const publicPaths = [
   "/login",
   "/api/auth/login",
@@ -44,8 +43,14 @@ export async function proxy(request) {
     return NextResponse.redirect(new URL("/dashboard", request.url));
   }
 
-  // Teachers can't open admin-only pages
-  if (payload && payload.role !== "admin" && pathname.startsWith("/teachers")) {
+  // Page-level convenience redirects. The APIs enforce the real permissions.
+  const role = payload?.role;
+  const isAdminRole = role === "admin" || role === "superadmin";
+
+  if (payload && !isAdminRole && pathname.startsWith("/teachers")) {
+    return NextResponse.redirect(new URL("/dashboard", request.url));
+  }
+  if (payload && role !== "superadmin" && pathname.startsWith("/admins")) {
     return NextResponse.redirect(new URL("/dashboard", request.url));
   }
 

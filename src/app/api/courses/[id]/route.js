@@ -6,7 +6,7 @@ import { requireAdmin } from "@/lib/auth";
 import { cleanDays } from "@/lib/schedule";
 
 export async function PUT(request, { params }) {
-  const { error } = await requireAdmin();
+  const { error } = await requireAdmin("manage_courses");
   if (error) return error;
   try {
     const { id } = await params;
@@ -31,7 +31,7 @@ export async function PUT(request, { params }) {
 }
 
 export async function DELETE(request, { params }) {
-  const { error } = await requireAdmin();
+  const { error } = await requireAdmin("manage_courses");
   if (error) return error;
   try {
     const { id } = await params;
