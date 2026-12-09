@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { LayoutGrid, LogOut, X } from "lucide-react";
+import { LayoutGrid, LogOut, User, X } from "lucide-react";
 import { navItems } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 
@@ -38,7 +38,8 @@ export default function BottomNav() {
   const main = MAIN.map((href) => visible.find((i) => i.href === href)).filter(Boolean);
   const rest = visible.filter((i) => !MAIN.includes(i.href));
   const isActive = (href) => pathname === href || pathname.startsWith(href + "/");
-  const moreActive = rest.some((i) => isActive(i.href));
+  const moreActive =
+    rest.some((i) => isActive(i.href)) || isActive("/profile");
 
   async function logout() {
     await fetch("/api/auth/logout", { method: "POST" });
@@ -80,6 +81,18 @@ export default function BottomNav() {
                   </Link>
                 );
               })}
+              <Link
+                href="/profile"
+                className={cn(
+                  "flex flex-col items-center gap-2 rounded-xl border p-4 text-xs font-medium",
+                  isActive("/profile")
+                    ? "bg-black text-white border-black"
+                    : "border-neutral-200 text-neutral-700"
+                )}
+              >
+                <User size={22} />
+                Profile
+              </Link>
               <button
                 onClick={logout}
                 className="flex flex-col items-center gap-2 rounded-xl border border-neutral-200 p-4 text-xs font-medium text-neutral-700"

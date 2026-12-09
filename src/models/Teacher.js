@@ -34,6 +34,8 @@ const TeacherSchema = new mongoose.Schema(
     permissions: [{ type: String, enum: PERMISSION_KEYS }],
     courses: [{ type: mongoose.Schema.Types.ObjectId, ref: "Course" }],
     isActive: { type: Boolean, default: true },
+    // Small JPEG data URL (resized in the browser, validated on the server)
+    photo: { type: String, default: "" },
   },
   { timestamps: true }
 );

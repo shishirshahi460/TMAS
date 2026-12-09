@@ -51,7 +51,7 @@ export async function requireAuth() {
   try {
     await connectDB();
     const u = await Teacher.findById(payload.id)
-      .select("name email role isActive permissions")
+      .select("name email role isActive permissions photo")
       .lean();
     if (!u || !u.isActive) return { error: unauthorized() };
 
@@ -63,6 +63,7 @@ export async function requireAuth() {
         id: String(u._id),
         name: u.name,
         email: u.email,
+        photo: u.photo || "",
         role: isAdmin ? "admin" : "teacher", // access level used across the app
         isSuper,
         roleLabel: roleLabel(u.role),

@@ -12,6 +12,7 @@ export async function GET() {
       id: session.id,
       name: session.name,
       email: session.email,
+      photo: session.photo,
       role: session.role,
       isSuper: session.isSuper,
       roleLabel: session.roleLabel,
