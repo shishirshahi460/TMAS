@@ -28,15 +28,16 @@ export default function Navbar({ onMenuClick }) {
   return (
     <header className="h-16 bg-white border-b border-neutral-200 px-4 sm:px-6 flex items-center justify-between sticky top-0 z-20">
       <button
-        className="lg:hidden p-2 -ml-2 rounded-lg hover:bg-neutral-100"
+        className="hidden"
         onClick={onMenuClick}
         aria-label="Open menu"
       >
         <Menu size={20} />
       </button>
 
-      <div className="hidden lg:block text-sm text-neutral-500">
-        Multimedia Production Department
+      <div className="text-sm text-neutral-500">
+      <span className="lg:hidden font-semibold text-black tracking-wide">TMAS</span>
+      <span className="hidden lg:inline">Multimedia Production Department</span>
       </div>
 
       <div className="flex items-center gap-3">

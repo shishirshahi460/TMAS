@@ -9,6 +9,7 @@ import Modal from "@/components/ui/Modal";
 import Badge from "@/components/ui/Badge";
 import { Input, Select } from "@/components/ui/Field";
 import { SHIFTS } from "@/lib/schedule";
+import InstallApp from "@/components/layout/InstallApp";
 
 const emptySession = { name: "", time: "", shift: "Morning" };
 
@@ -214,6 +215,8 @@ export default function SettingsPage() {
           </CardBody>
         </Card>
       </div>
+
+      <InstallApp />
 
       {user?.can?.manage_timetable && <Timetable />}
     </div>

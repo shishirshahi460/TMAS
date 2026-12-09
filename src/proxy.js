@@ -7,6 +7,9 @@ const publicPaths = [
   "/login",
   "/api/auth/login",
   "/api/auth/logout",
+  "/manifest.webmanifest",
+  "/pwa-icon",
+  "/sw.js",
 ];
 
 async function getPayload(request) {
