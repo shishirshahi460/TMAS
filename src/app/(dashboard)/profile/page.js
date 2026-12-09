@@ -1,13 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Camera, Trash2, Loader2, Save } from "lucide-react";
 import PageHeader from "@/components/ui/PageHeader";
 import { Card, CardHeader, CardBody } from "@/components/ui/Card";
 import Button from "@/components/ui/Button";
 import Avatar from "@/components/ui/Avatar";
+import Toast from "@/components/ui/Toast";
 import { Input } from "@/components/ui/Field";
-import { cn } from "@/lib/utils";
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 const OUTPUT_SIZE = 256;
@@ -46,7 +46,8 @@ export default function ProfilePage() {
   const [photo, setPhoto] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [msg, setMsg] = useState({ type: "", text: "" });
+  const [toast, setToast] = useState(null);
+  const closeToast = useCallback(() => setToast(null), []);
 
   useEffect(() => {
     fetch("/api/auth/me")
@@ -65,18 +66,17 @@ export default function ProfilePage() {
     const file = e.target.files?.[0];
     e.target.value = ""; // allows choosing the same file again
     if (!file) return;
-    setMsg({ type: "", text: "" });
 
     if (!/^image\/(jpeg|png|webp)$/.test(file.type)) {
-      return setMsg({ type: "error", text: "Please choose a JPEG, PNG or WebP image." });
+      return setToast({ type: "error", text: "Please choose a JPEG, PNG or WebP image." });
     }
     if (file.size > MAX_FILE_BYTES) {
-      return setMsg({ type: "error", text: "Image is too large. Maximum 5 MB." });
+      return setToast({ type: "error", text: "Image is too large. Maximum 5 MB." });
     }
     try {
       setPhoto(await resizeImage(file));
     } catch (err) {
-      setMsg({ type: "error", text: err.message });
+      setToast({ type: "error", text: err.message });
     }
   }
 
@@ -84,24 +84,32 @@ export default function ProfilePage() {
 
   async function save(e) {
     e.preventDefault();
-    setMsg({ type: "", text: "" });
+    setToast(null);
     setSaving(true);
-    const res = await (
-      await fetch("/api/profile", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, photo }),
-      })
-    ).json();
-    setSaving(false);
+    try {
+      const res = await (
+        await fetch("/api/profile", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name, photo }),
+        })
+      ).json();
 
-    if (!res.success) return setMsg({ type: "error", text: res.error });
+      if (!res.success) {
+        setToast({ type: "error", text: res.error || "Could not update profile." });
+        return;
+      }
 
-    setUser((u) => ({ ...u, ...res.user }));
-    setName(res.user.name);
-    setPhoto(res.user.photo);
-    window.dispatchEvent(new CustomEvent("tmas:profile-updated", { detail: res.user }));
-    setMsg({ type: "success", text: "Profile updated successfully." });
+      setUser((u) => ({ ...u, ...res.user }));
+      setName(res.user.name);
+      setPhoto(res.user.photo);
+      window.dispatchEvent(new CustomEvent("tmas:profile-updated", { detail: res.user }));
+      setToast({ type: "success", text: "Profile updated successfully." });
+    } catch {
+      setToast({ type: "error", text: "Something went wrong. Please try again." });
+    } finally {
+      setSaving(false);
+    }
   }
 
   if (loading) {
@@ -114,6 +122,8 @@ export default function ProfilePage() {
 
   return (
     <div>
+      <Toast toast={toast} onClose={closeToast} />
+
       <PageHeader title="My Profile" description="Update your name and profile photo." />
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
@@ -130,19 +140,6 @@ export default function ProfilePage() {
           <CardHeader title="Edit profile" />
           <CardBody>
             <form onSubmit={save} className="space-y-5">
-              {msg.text && (
-                <div
-                  className={cn(
-                    "p-3 rounded-lg border text-sm",
-                    msg.type === "error"
-                      ? "border-red-200 bg-red-50 text-red-700"
-                      : "border-neutral-300 bg-neutral-100 text-neutral-800"
-                  )}
-                >
-                  {msg.text}
-                </div>
-              )}
-
               <div>
                 <p className="block text-sm font-medium mb-2">Profile photo</p>
                 <div className="flex flex-wrap items-center gap-3">
