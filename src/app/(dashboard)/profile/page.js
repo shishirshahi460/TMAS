@@ -112,6 +112,36 @@ export default function ProfilePage() {
     }
   }
 
+  // Removes the photo from the database immediately
+  async function removePhoto() {
+    if (!confirm("Remove your profile photo?")) return;
+    setToast(null);
+    setSaving(true);
+    try {
+      const res = await (
+        await fetch("/api/profile", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ photo: "" }),
+        })
+      ).json();
+
+      if (!res.success) {
+        setToast({ type: "error", text: res.error || "Could not remove photo." });
+        return;
+      }
+
+      setPhoto("");
+      setUser((u) => ({ ...u, photo: "" }));
+      window.dispatchEvent(new CustomEvent("tmas:profile-updated", { detail: { photo: "" } }));
+      setToast({ type: "success", text: "Profile photo removed." });
+    } catch {
+      setToast({ type: "error", text: "Something went wrong. Please try again." });
+    } finally {
+      setSaving(false);
+    }
+  }
+
   if (loading) {
     return (
       <div className="flex justify-center py-24 text-neutral-500">
@@ -154,7 +184,7 @@ export default function ProfilePage() {
                     <Camera size={16} /> {photo ? "Change photo" : "Upload photo"}
                   </Button>
                   {photo && (
-                    <Button type="button" variant="ghost" onClick={() => setPhoto("")}>
+                    <Button type="button" variant="ghost" onClick={removePhoto} disabled={saving}>
                       <Trash2 size={16} /> Remove
                     </Button>
                   )}
