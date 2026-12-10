@@ -3,7 +3,7 @@ export default function manifest() {
     name: "Texas Multimedia Attendance System",
     short_name: "TMAS",
     description: "Student attendance for the Multimedia Production Department",
-    start_url: "/dashboard",
+    start_url: "/",
     scope: "/",
     display: "standalone",
     orientation: "portrait",

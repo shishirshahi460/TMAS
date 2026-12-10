@@ -1,21 +1,30 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
-import { Plus, Pencil, Trash2, Eye, Search, Loader2 } from "lucide-react";
+import { Plus, Pencil, Trash2, Eye, Search, Loader2, KeyRound, Wand2 } from "lucide-react";
 import PageHeader from "@/components/ui/PageHeader";
 import { Card } from "@/components/ui/Card";
 import Button from "@/components/ui/Button";
 import Modal from "@/components/ui/Modal";
+import Badge from "@/components/ui/Badge";
 import { Input, Select } from "@/components/ui/Field";
 import { SHIFTS } from "@/lib/schedule";
 
 const empty = { name: "", lcid: "", phone: "", semester: "1", course: "", faculty: "", shift: "Morning" };
+
+function randomPassword() {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
+  const bytes = new Uint32Array(10);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (b) => chars[b % chars.length]).join("");
+}
 
 export default function StudentsPage() {
   const [students, setStudents] = useState([]);
   const [courses, setCourses] = useState([]);
   const [faculties, setFaculties] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [canAccounts, setCanAccounts] = useState(false);
 
   const [q, setQ] = useState("");
   const [fCourse, setFCourse] = useState("");
@@ -29,6 +38,12 @@ export default function StudentsPage() {
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const [viewing, setViewing] = useState(null);
+
+  // Portal account modal
+  const [acct, setAcct] = useState(null);
+  const [acctForm, setAcctForm] = useState({ password: "", active: true });
+  const [acctError, setAcctError] = useState("");
+  const [acctSaving, setAcctSaving] = useState(false);
 
   const load = useCallback(async () => {
     const params = new URLSearchParams();
@@ -52,6 +67,9 @@ export default function StudentsPage() {
 
   useEffect(() => {
     fetch("/api/courses").then((r) => r.json()).then((r) => r.success && setCourses(r.data));
+    fetch("/api/auth/me")
+      .then((r) => r.json())
+      .then((r) => setCanAccounts(!!r.user?.can?.manage_student_accounts));
   }, []);
 
   function openAdd() {
@@ -97,6 +115,29 @@ export default function StudentsPage() {
     if (!confirm(`Delete ${s.name}? Their attendance records will also be deleted.`)) return;
     const res = await (await fetch(`/api/students/${s._id}`, { method: "DELETE" })).json();
     if (!res.success) return alert(res.error);
+    load();
+  }
+
+  function openAccount(s) {
+    setAcct(s);
+    setAcctForm({ password: "", active: true });
+    setAcctError("");
+  }
+
+  async function saveAccount(e) {
+    e.preventDefault();
+    setAcctSaving(true);
+    setAcctError("");
+    const res = await (
+      await fetch(`/api/students/${acct._id}/account`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password: acctForm.password, active: acctForm.active }),
+      })
+    ).json();
+    setAcctSaving(false);
+    if (!res.success) return setAcctError(res.error);
+    setAcct(null);
     load();
   }
 
@@ -163,6 +204,7 @@ export default function StudentsPage() {
                 <th className="p-4 font-medium">Semester</th>
                 <th className="p-4 font-medium">Shift</th>
                 <th className="p-4 font-medium">Faculty</th>
+                <th className="p-4 font-medium">Portal</th>
                 <th className="p-4 font-medium text-right">Actions</th>
               </tr>
             </thead>
@@ -176,8 +218,16 @@ export default function StudentsPage() {
                   <td className="p-4">{s.shift || "Morning"}</td>
                   <td className="p-4">{s.faculty}</td>
                   <td className="p-4">
+                    <Badge variant={s.portalActive ? "Present" : "default"}>
+                      {s.portalActive ? "Active" : "No access"}
+                    </Badge>
+                  </td>
+                  <td className="p-4">
                     <div className="flex justify-end gap-1">
                       <Button variant="ghost" size="sm" onClick={() => setViewing(s)} title="View"><Eye size={14} /></Button>
+                      {canAccounts && (
+                        <Button variant="ghost" size="sm" onClick={() => openAccount(s)} title="Portal account"><KeyRound size={14} /></Button>
+                      )}
                       <Button variant="ghost" size="sm" onClick={() => openEdit(s)} title="Edit"><Pencil size={14} /></Button>
                       <Button variant="ghost" size="sm" onClick={() => remove(s)} title="Delete"><Trash2 size={14} /></Button>
                     </div>
@@ -227,7 +277,65 @@ export default function StudentsPage() {
             <dt className="text-neutral-500">Semester</dt><dd className="col-span-2">{viewing.semester}</dd>
             <dt className="text-neutral-500">Shift</dt><dd className="col-span-2">{viewing.shift || "Morning"}</dd>
             <dt className="text-neutral-500">Faculty</dt><dd className="col-span-2">{viewing.faculty}</dd>
+            <dt className="text-neutral-500">Portal</dt><dd className="col-span-2">{viewing.portalActive ? "Active" : "No access"}</dd>
           </dl>
+        )}
+      </Modal>
+
+      {/* Portal account */}
+      <Modal open={!!acct} onClose={() => setAcct(null)} title="Student portal account">
+        {acct && (
+          <form onSubmit={saveAccount} className="space-y-4">
+            {acctError && <div className="p-3 rounded-lg border border-red-200 bg-red-50 text-red-700 text-sm">{acctError}</div>}
+
+            <div className="p-3 rounded-lg bg-neutral-100 text-sm">
+              <p className="font-medium">{acct.name}</p>
+              <p className="text-neutral-600">
+                Login ID: <b>{acct.lcid}</b> &nbsp;|&nbsp; Login page: <b>/student/login</b>
+              </p>
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium mb-1.5">
+                {acct.portalActive ? "New password (leave blank to keep current)" : "Password (min 8 characters)"}
+              </label>
+              <div className="flex gap-2">
+                <input
+                  value={acctForm.password}
+                  onChange={(e) => setAcctForm({ ...acctForm, password: e.target.value })}
+                  minLength={acctForm.password ? 8 : undefined}
+                  className="w-full px-3 py-2 border border-neutral-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-black bg-white"
+                  autoComplete="off"
+                />
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => setAcctForm({ ...acctForm, password: randomPassword() })}
+                  title="Generate password"
+                >
+                  <Wand2 size={16} />
+                </Button>
+              </div>
+              <p className="text-xs text-neutral-400 mt-1.5">
+                The password is shown here only so you can give it to the student. It is stored encrypted and cannot be viewed again.
+              </p>
+            </div>
+
+            <label className="flex items-center gap-2 text-sm cursor-pointer">
+              <input
+                type="checkbox"
+                checked={acctForm.active}
+                onChange={(e) => setAcctForm({ ...acctForm, active: e.target.checked })}
+                className="accent-black"
+              />
+              Portal access active (inactive students cannot log in)
+            </label>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <Button type="button" variant="secondary" onClick={() => setAcct(null)}>Cancel</Button>
+              <Button type="submit" disabled={acctSaving}>{acctSaving ? "Saving..." : "Save account"}</Button>
+            </div>
+          </form>
         )}
       </Modal>
     </div>

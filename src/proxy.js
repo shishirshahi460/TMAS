@@ -1,19 +1,27 @@
 import { NextResponse } from "next/server";
 import { jwtVerify } from "jose";
 
-const COOKIE_NAME = "tmas_token";
+const STAFF_COOKIE = "tmas_token";
+const STUDENT_COOKIE = "tmas_student";
 
-const publicPaths = [
+const staffPublic = [
   "/login",
   "/api/auth/login",
   "/api/auth/logout",
   "/manifest.webmanifest",
   "/pwa-icon",
   "/sw.js",
+  "/logo.png",
 ];
 
-async function getPayload(request) {
-  const token = request.cookies.get(COOKIE_NAME)?.value;
+const studentPublic = [
+  "/student/login",
+  "/api/student/auth/login",
+  "/api/student/auth/logout",
+];
+
+async function getPayload(request, cookieName) {
+  const token = request.cookies.get(cookieName)?.value;
   if (!token || !process.env.JWT_SECRET) return null;
   try {
     const secret = new TextEncoder().encode(process.env.JWT_SECRET);
@@ -26,22 +34,42 @@ async function getPayload(request) {
 
 export async function proxy(request) {
   const { pathname } = request.nextUrl;
-  const isPublic = publicPaths.some((p) => pathname === p);
   const isApi = pathname.startsWith("/api/");
-  const payload = await getPayload(request);
 
-  // Not logged in
+  // ---------- Student portal ----------
+  const isStudentArea =
+    pathname === "/student" ||
+    pathname.startsWith("/student/") ||
+    pathname.startsWith("/api/student/");
+
+  if (isStudentArea) {
+    const sp = await getPayload(request, STUDENT_COOKIE);
+    const valid = sp?.type === "student";
+    const isPublic = studentPublic.includes(pathname);
+
+    if (!valid && !isPublic) {
+      if (isApi) {
+        return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
+      }
+      return NextResponse.redirect(new URL("/student/login", request.url));
+    }
+    if (valid && (pathname === "/student/login" || pathname === "/student")) {
+      return NextResponse.redirect(new URL("/student/dashboard", request.url));
+    }
+    return NextResponse.next();
+  }
+
+  // ---------- Staff (admin / teacher) ----------
+  const isPublic = staffPublic.some((p) => pathname === p);
+  const payload = await getPayload(request, STAFF_COOKIE);
+
   if (!payload && !isPublic) {
     if (isApi) {
-      return NextResponse.json(
-        { success: false, error: "Unauthorized" },
-        { status: 401 }
-      );
+      return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
     }
     return NextResponse.redirect(new URL("/login", request.url));
   }
 
-  // Already logged in, visiting the login page
   if (payload && pathname === "/login") {
     return NextResponse.redirect(new URL("/dashboard", request.url));
   }

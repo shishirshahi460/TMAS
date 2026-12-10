@@ -1,5 +1,6 @@
 import {
   LayoutDashboard,
+  BarChart3,
   Users,
   BookOpen,
   UserCog,
@@ -12,7 +13,8 @@ import {
 
 // perm: needs that permission | superOnly: Super Admin only
 export const navItems = [
-  { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
+  { label: "Home", href: "/dashboard", icon: LayoutDashboard },
+  { label: "Dashboard", href: "/overview", icon: BarChart3 },
   { label: "Students", href: "/students", icon: Users },
   { label: "Courses", href: "/courses", icon: BookOpen },
   { label: "Teachers", href: "/teachers", icon: UserCog, perm: "manage_teachers" },

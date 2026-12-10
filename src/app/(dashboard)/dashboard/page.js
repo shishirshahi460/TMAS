@@ -1,137 +1,49 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import {
-  Users,
-  UserCog,
-  BookOpen,
-  UserCheck,
-  UserX,
-  Loader2,
-} from "lucide-react";
-import {
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  Tooltip,
-  ResponsiveContainer,
-  CartesianGrid,
-} from "recharts";
+import { Loader2, User } from "lucide-react";
 import PageHeader from "@/components/ui/PageHeader";
-import StatCard from "@/components/ui/StatCard";
-import { Card, CardHeader, CardBody } from "@/components/ui/Card";
-import Badge from "@/components/ui/Badge";
+import AppGrid from "@/components/ui/AppGrid";
+import { navItems } from "@/lib/navigation";
 
-export default function DashboardPage() {
-  const [data, setData] = useState(null);
-  const [error, setError] = useState("");
+export default function HomePage() {
+  const [user, setUser] = useState(null);
 
   useEffect(() => {
-    fetch("/api/dashboard")
+    fetch("/api/auth/me")
       .then((r) => r.json())
-      .then((res) => {
-        if (res.success) setData(res.data);
-        else setError(res.error || "Failed to load dashboard");
-      })
-      .catch(() => setError("Failed to load dashboard"));
+      .then((res) => res.success && setUser(res.user))
+      .catch(() => {});
   }, []);
 
-  if (error) {
+  if (!user) {
     return (
-      <div className="p-4 rounded-lg border border-red-200 bg-red-50 text-red-700 text-sm">
-        {error}
+      <div className="flex items-center justify-center py-24 text-neutral-500">
+        <Loader2 className="animate-spin mr-2" size={20} /> Loading...
       </div>
     );
   }
 
-  if (!data) {
-    return (
-      <div className="flex items-center justify-center py-24 text-neutral-500">
-        <Loader2 className="animate-spin mr-2" size={20} /> Loading dashboard...
-      </div>
-    );
-  }
+  // Same visibility rules as the sidebar. The APIs still enforce the real permissions.
+  const gridItems = [
+    ...navItems.filter((item) => {
+      if (item.href === "/dashboard" || item.href === "/overview") return false;
+      if (item.superOnly) return !!user.isSuper;
+      if (item.perm) return !!user.can?.[item.perm];
+      return true;
+    }),
+    { label: "Profile", href: "/profile", icon: User },
+  ];
+
+  const firstName = user.name?.split(" ")[0] || "";
 
   return (
     <div>
       <PageHeader
-        title="Dashboard"
-        description="Overview of the Multimedia Production Department."
+        title={`Welcome, ${firstName}`}
+        description="Multimedia Production Department"
       />
-
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4">
-        <StatCard label="Total Students" value={data.totalStudents} icon={Users} />
-        <StatCard label="Total Teachers" value={data.totalTeachers} icon={UserCog} />
-        <StatCard label="Total Courses" value={data.totalCourses} icon={BookOpen} />
-        <StatCard label="Present Today" value={data.presentToday} icon={UserCheck} hint="Includes late" />
-        <StatCard label="Absent Today" value={data.absentToday} icon={UserX} />
-      </div>
-
-      <div className="grid grid-cols-1 xl:grid-cols-5 gap-4 mt-6">
-        <Card className="xl:col-span-2">
-          <CardHeader title="Students by Course" />
-          <CardBody>
-            {data.perCourse.length === 0 ? (
-              <p className="text-sm text-neutral-500 py-10 text-center">
-                No students yet. Add students in Phase 5.
-              </p>
-            ) : (
-              <div className="h-64">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={data.perCourse} layout="vertical" margin={{ left: 10 }}>
-                    <CartesianGrid strokeDasharray="3 3" horizontal={false} />
-                    <XAxis type="number" allowDecimals={false} />
-                    <YAxis type="category" dataKey="name" width={110} tick={{ fontSize: 11 }} />
-                    <Tooltip />
-                    <Bar dataKey="students" fill="#171717" radius={[0, 4, 4, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            )}
-          </CardBody>
-        </Card>
-
-        <Card className="xl:col-span-3">
-          <CardHeader title="Recent Attendance Records" />
-          <CardBody className="overflow-x-auto">
-            {data.recent.length === 0 ? (
-              <p className="text-sm text-neutral-500 py-10 text-center">
-                No attendance recorded yet.
-              </p>
-            ) : (
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="text-left text-neutral-500 border-b border-neutral-200">
-                    <th className="pb-2 font-medium">Student</th>
-                    <th className="pb-2 font-medium">Course</th>
-                    <th className="pb-2 font-medium">Date</th>
-                    <th className="pb-2 font-medium">Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.recent.map((r) => (
-                    <tr key={r._id} className="border-b border-neutral-100 last:border-0">
-                      <td className="py-2.5">
-                        {r.student?.name}
-                        <span className="block text-xs text-neutral-400">{r.student?.lcid}</span>
-                      </td>
-                      <td className="py-2.5">{r.course?.name}</td>
-                      <td className="py-2.5 whitespace-nowrap">
-                        {r.date}
-                        <span className="block text-xs text-neutral-400">{r.session}</span>
-                      </td>
-                      <td className="py-2.5">
-                        <Badge variant={r.status}>{r.status}</Badge>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-          </CardBody>
-        </Card>
-      </div>
+      <AppGrid items={gridItems} />
     </div>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { GraduationCap, Loader2 } from "lucide-react";
 import Button from "@/components/ui/Button";
@@ -47,7 +48,7 @@ export default function LoginPage() {
             <GraduationCap size={28} />
           </div>
           <h1 className="text-xl font-semibold mt-4">Texas Multimedia Attendance</h1>
-          <p className="text-sm text-neutral-500 mt-1">Sign in to continue</p>
+          <p className="text-sm text-neutral-500 mt-1">Staff sign in</p>
         </div>
 
         <form
@@ -100,6 +101,16 @@ export default function LoginPage() {
             )}
           </Button>
         </form>
+
+        <div className="mt-4 p-4 rounded-xl border border-neutral-200 bg-white text-center">
+          <p className="text-sm text-neutral-500">Are you a student?</p>
+          <Link
+            href="/student/login"
+            className="inline-block mt-2 w-full rounded-lg border border-black px-4 py-2 text-sm font-medium hover:bg-neutral-100"
+          >
+            Go to Student Portal
+          </Link>
+        </div>
       </div>
     </main>
   );
