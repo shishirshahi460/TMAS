@@ -1,16 +1,26 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Loader2, ClipboardCheck, User, KeyRound, Send, FileBarChart } from "lucide-react";
+import {
+  Loader2,
+  ClipboardCheck,
+  User,
+  KeyRound,
+  Send,
+  FileBarChart,
+  BarChart3,
+  QrCode,
+} from "lucide-react";
 import PageHeader from "@/components/ui/PageHeader";
 import AppGrid from "@/components/ui/AppGrid";
 
-// Courses, Materials and Notifications get added here in the next phases.
 const gridItems = [
+  { label: "Dashboard", href: "/student/overview", icon: BarChart3 },
   { label: "Attendance", href: "/student/attendance", icon: ClipboardCheck },
+  { label: "Scan QR", href: "/student/scan", icon: QrCode },
   { label: "Request", href: "/student/requests", icon: Send },
   { label: "Report", href: "/student/report", icon: FileBarChart },
-  { label: "My Profile", href: "/student/profile", icon: User },
+  { label: "Profile", href: "/student/profile", icon: User },
   { label: "Change Password", href: "/student/profile", icon: KeyRound },
 ];
 
@@ -26,8 +36,8 @@ export default function StudentHomePage() {
 
   if (!student) {
     return (
-      <div className="flex justify-center py-24 text-neutral-500">
-        <Loader2 className="animate-spin" />
+      <div className="flex items-center justify-center py-24 text-neutral-500">
+        <Loader2 className="animate-spin mr-2" size={20} /> Loading...
       </div>
     );
   }
@@ -36,7 +46,7 @@ export default function StudentHomePage() {
     <div>
       <PageHeader
         title={`Welcome, ${student.name.split(" ")[0]}`}
-        description={`${student.courseName || "Student Portal"}`}
+        description={student.courseName || "Multimedia Production Department"}
       />
       <AppGrid items={gridItems} />
     </div>

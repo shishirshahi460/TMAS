@@ -6,9 +6,8 @@ const QrSessionSchema = new mongoose.Schema(
   {
     course: { type: mongoose.Schema.Types.ObjectId, ref: "Course", required: true },
     teacher: { type: mongoose.Schema.Types.ObjectId, ref: "Teacher", required: true },
-    date: { type: String, required: true }, // YYYY-MM-DD (Nepal time)
+    date: { type: String, required: true },
     session: { type: String, required: true },
-    // Secret used to sign the rotating token. Never sent to anyone.
     secret: { type: String, required: true, select: false },
     startedAt: { type: Date, default: Date.now },
     expiresAt: { type: Date, required: true },

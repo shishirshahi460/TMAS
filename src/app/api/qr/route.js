@@ -72,7 +72,7 @@ export async function POST(request) {
     });
 
     return NextResponse.json({ success: true, id: String(qr._id) }, { status: 201 });
-  } catch (e) {
+  } catch {
     return NextResponse.json({ success: false, error: "Could not start QR attendance" }, { status: 500 });
   }
 }

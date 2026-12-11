@@ -5,33 +5,16 @@ import "./Teacher";
 
 const AttendanceSchema = new mongoose.Schema(
   {
-    student: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: "Student",
-      required: true,
-    },
-    course: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: "Course",
-      required: true,
-    },
-    teacher: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: "Teacher",
-      required: true,
-    },
+    student: { type: mongoose.Schema.Types.ObjectId, ref: "Student", required: true },
+    course: { type: mongoose.Schema.Types.ObjectId, ref: "Course", required: true },
+    teacher: { type: mongoose.Schema.Types.ObjectId, ref: "Teacher", required: true },
     // Stored as "YYYY-MM-DD" to avoid timezone problems
     date: {
       type: String,
       required: true,
       match: [/^\d{4}-\d{2}-\d{2}$/, "Date must be in YYYY-MM-DD format"],
     },
-    // Identifies the class within that day, e.g. "Session 1"
-    session: {
-      type: String,
-      required: true,
-      trim: true,
-    },
+    session: { type: String, required: true, trim: true },
     status: {
       type: String,
       enum: ["Present", "Absent", "Late"],
