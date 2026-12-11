@@ -51,7 +51,12 @@ export async function proxy(request) {
       if (isApi) {
         return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
       }
-      return NextResponse.redirect(new URL("/student/login", request.url));
+      const loginUrl = new URL("/student/login", request.url);
+      // Remember a scanned QR link so the student returns to it after login
+      if (pathname === "/student/scan") {
+        loginUrl.searchParams.set("next", pathname + request.nextUrl.search);
+      }
+      return NextResponse.redirect(loginUrl);
     }
     if (valid && (pathname === "/student/login" || pathname === "/student")) {
       return NextResponse.redirect(new URL("/student/dashboard", request.url));

@@ -37,6 +37,12 @@ const AttendanceSchema = new mongoose.Schema(
       enum: ["Present", "Absent", "Late"],
       required: true,
     },
+    // How the record was created
+    source: {
+      type: String,
+      enum: ["manual", "qr"],
+      default: "manual",
+    },
   },
   { timestamps: true }
 );

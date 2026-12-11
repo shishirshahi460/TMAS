@@ -29,7 +29,10 @@ export default function StudentLoginPage() {
         setLoading(false);
         return;
       }
-      router.push("/student/dashboard");
+      // Return to the scanned QR link if there is one (only paths inside /student)
+      const next = new URLSearchParams(window.location.search).get("next");
+      const safe = next && next.startsWith("/student/") && !next.startsWith("//");
+      router.push(safe ? next : "/student/dashboard");
       router.refresh();
     } catch {
       setError("Something went wrong. Please try again.");

@@ -1,0 +1,80 @@
+import { NextResponse } from "next/server";
+import mongoose from "mongoose";
+import connectDB from "@/lib/db";
+import QrSession from "@/models/QrSession";
+import Attendance from "@/models/Attendance";
+import Session from "@/models/Session";
+import { requireStudent } from "@/lib/student-auth";
+import { verifyToken } from "@/lib/qr";
+
+export const dynamic = "force-dynamic";
+
+const fail = (error, status = 400) =>
+  NextResponse.json({ success: false, error }, { status });
+
+// The student is always the logged-in student. There is no student id in the request.
+export async function POST(request) {
+  const { error, student } = await requireStudent();
+  if (error) return error;
+  try {
+    const { q, t } = await request.json();
+    if (!mongoose.isValidObjectId(q) || !t) return fail("Invalid QR code");
+
+    await connectDB();
+    const qr = await QrSession.findById(q).select("+secret");
+    const now = Date.now();
+
+    if (!qr || !qr.active || qr.expiresAt.getTime() <= now) {
+      return fail("This QR attendance has ended.");
+    }
+    if (!verifyToken(qr.secret, t, now)) {
+      return fail("This QR code has expired. Scan the code that is showing on the screen now.");
+    }
+    if (String(qr.course) !== String(student.courseId)) {
+      return fail("This class is not for your course.", 403);
+    }
+
+    const sessionDef = await Session.findOne({ name: qr.session }).lean();
+    const myShift = student.shift === "Day" ? "Day" : "Morning";
+    if (sessionDef?.shift && sessionDef.shift !== myShift) {
+      return fail(`This session is for ${sessionDef.shift} shift students.`, 403);
+    }
+
+    // Already recorded (by QR or by the teacher): never overwrite
+    const filter = {
+      student: student.id,
+      course: qr.course,
+      date: qr.date,
+      session: qr.session,
+    };
+    const existing = await Attendance.findOne(filter).lean();
+    if (existing) {
+      return NextResponse.json({
+        success: true,
+        already: true,
+        status: existing.status,
+        session: qr.session,
+        date: qr.date,
+      });
+    }
+
+    const minutes = (now - qr.startedAt.getTime()) / 60_000;
+    const status = minutes > qr.lateAfterMin ? "Late" : "Present";
+
+    try {
+      await Attendance.create({ ...filter, teacher: qr.teacher, status, source: "qr" });
+    } catch (e) {
+      if (e.code !== 11000) throw e; // a double scan at the same instant is fine
+    }
+
+    return NextResponse.json({
+      success: true,
+      already: false,
+      status,
+      session: qr.session,
+      date: qr.date,
+    });
+  } catch {
+    return fail("Could not record attendance. Please try again.", 500);
+  }
+}
