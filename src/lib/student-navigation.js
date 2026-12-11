@@ -9,11 +9,10 @@ import {
   QrCode,
 } from "lucide-react";
 
-// Left sidebar. Routine is shown but inactive until it is built.
 export const sidebarNav = [
   { label: "Home", href: "/student/dashboard", icon: LayoutDashboard },
   { label: "Dashboard", href: "/student/overview", icon: BarChart3 },
-  { label: "Routine", href: "/student/routine", icon: CalendarClock, disabled: true },
+  { label: "Routine", href: "/student/routine", icon: CalendarClock },
   { label: "Attendance", href: "/student/attendance", icon: ClipboardCheck },
   { label: "Scan QR", href: "/student/scan", icon: QrCode },
   { label: "Request", href: "/student/requests", icon: Send },

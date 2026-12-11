@@ -10,12 +10,14 @@ import {
   FileBarChart,
   BarChart3,
   QrCode,
+  CalendarClock,
 } from "lucide-react";
 import PageHeader from "@/components/ui/PageHeader";
 import AppGrid from "@/components/ui/AppGrid";
 
 const gridItems = [
   { label: "Dashboard", href: "/student/overview", icon: BarChart3 },
+  { label: "Routine", href: "/student/routine", icon: CalendarClock },
   { label: "Attendance", href: "/student/attendance", icon: ClipboardCheck },
   { label: "Scan QR", href: "/student/scan", icon: QrCode },
   { label: "Request", href: "/student/requests", icon: Send },

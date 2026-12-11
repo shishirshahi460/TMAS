@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import connectDB from "@/lib/db";
 import Session from "@/models/Session";
 import Attendance from "@/models/Attendance";
+import Routine from "@/models/Routine";
 import { requireAdmin } from "@/lib/auth";
 
 export async function PUT(request, { params }) {
@@ -51,6 +52,14 @@ export async function DELETE(request, { params }) {
     if (used > 0) {
       return NextResponse.json(
         { success: false, error: `Cannot delete: ${used} attendance record(s) use this session.` },
+        { status: 400 }
+      );
+    }
+
+    const inRoutine = await Routine.countDocuments({ session: id });
+    if (inRoutine > 0) {
+      return NextResponse.json(
+        { success: false, error: `Cannot delete: ${inRoutine} routine entr${inRoutine === 1 ? "y uses" : "ies use"} this session. Remove them from Routine first.` },
         { status: 400 }
       );
     }

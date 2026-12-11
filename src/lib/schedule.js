@@ -1,12 +1,12 @@
 // Weekday helpers and default timetable.
-// Sessions now live in the database; DEFAULT_SESSIONS is only used to seed an empty database.
+// Sessions live in the database; DEFAULT_SESSIONS is only used to seed an empty database.
 
 export const SHIFTS = ["Morning", "Day"];
 
 export const DEFAULT_SESSIONS = [
-  { name: "Morning Class", time: "9:30 AM – 11:30 AM", shift: "Morning" },
-  { name: "Day Class - Before", time: "8:00 AM – 9:30 AM", shift: "Day" },
-  { name: "Day Class - After", time: "12:30 PM – 2:00 PM", shift: "Day" },
+  { name: "Morning Session 1", time: "8:00 AM – 9:30 AM", shift: "Day" },
+  { name: "Morning Session 2", time: "9:30 AM – 11:30 AM", shift: "Morning" },
+  { name: "Afternoon Session", time: "12:30 PM – 2:00 PM", shift: "Day" },
 ];
 
 // 0 = Sunday ... 6 = Saturday
