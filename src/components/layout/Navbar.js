@@ -3,10 +3,11 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Menu, LogOut } from "lucide-react";
+import { LogOut } from "lucide-react";
 import Avatar from "@/components/ui/Avatar";
+import NotificationBell from "@/components/ui/NotificationBell";
 
-export default function Navbar({ onMenuClick }) {
+export default function Navbar() {
   const router = useRouter();
   const [user, setUser] = useState(null);
 
@@ -18,7 +19,6 @@ export default function Navbar({ onMenuClick }) {
       })
       .catch(() => {});
 
-    // Profile page announces changes so the navbar updates without a refresh
     const onUpdate = (e) => setUser((u) => (u ? { ...u, ...e.detail } : u));
     window.addEventListener("tmas:profile-updated", onUpdate);
     return () => window.removeEventListener("tmas:profile-updated", onUpdate);
@@ -32,23 +32,16 @@ export default function Navbar({ onMenuClick }) {
 
   return (
     <header className="h-16 bg-white border-b border-neutral-200 px-4 sm:px-6 flex items-center justify-between sticky top-0 z-20">
-      <button
-        className="hidden"
-        onClick={onMenuClick}
-        aria-label="Open menu"
-      >
-        <Menu size={20} />
-      </button>
-
       <div className="text-sm text-neutral-500">
         <span className="lg:hidden font-semibold text-black tracking-wide">TMAS</span>
         <span className="hidden lg:inline">Multimedia Production Department</span>
       </div>
 
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-2">
+        <NotificationBell href="/notifications" endpoint="/api/inbox" />
         <Link
           href="/profile"
-          className="flex items-center gap-3 rounded-lg hover:bg-neutral-100 p-1 -m-1"
+          className="flex items-center gap-3 rounded-lg hover:bg-neutral-100 p-1"
           title="My profile"
         >
           <div className="text-right leading-tight hidden sm:block">

@@ -2,8 +2,9 @@
 export const PERMISSIONS = [
   { key: "manage_courses", label: "Manage courses" },
   { key: "manage_teachers", label: "Manage teachers" },
-  { key: "manage_timetable", label: "Manage timetable" },
+  { key: "manage_timetable", label: "Manage timetable and routine" },
   { key: "manage_student_accounts", label: "Manage student portal accounts" },
+  { key: "manage_notices", label: "Send and manage notices" },
 ];
 
 export const PERMISSION_KEYS = PERMISSIONS.map((p) => p.key);

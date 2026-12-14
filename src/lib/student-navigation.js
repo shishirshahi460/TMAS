@@ -7,6 +7,7 @@ import {
   Send,
   FileBarChart,
   QrCode,
+  Bell,
 } from "lucide-react";
 
 export const sidebarNav = [
@@ -15,6 +16,7 @@ export const sidebarNav = [
   { label: "Routine", href: "/student/routine", icon: CalendarClock },
   { label: "Attendance", href: "/student/attendance", icon: ClipboardCheck },
   { label: "Scan QR", href: "/student/scan", icon: QrCode },
+  { label: "Notifications", href: "/student/notifications", icon: Bell },
   { label: "Request", href: "/student/requests", icon: Send },
   { label: "Report", href: "/student/report", icon: FileBarChart },
   { label: "Profile", href: "/student/profile", icon: User },
