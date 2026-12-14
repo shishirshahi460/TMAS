@@ -10,6 +10,7 @@ import { requireAuth } from "@/lib/auth";
 import { todayString } from "@/lib/date";
 import { getSessions } from "@/lib/sessions";
 import { isClassDay, formatDays, WEEKDAYS, weekdayOf } from "@/lib/schedule";
+import { sessionStudentFilter } from "@/lib/studentSessions";
 
 export const dynamic = "force-dynamic";
 
@@ -24,10 +25,8 @@ async function canManageCourse(session, courseId) {
 
 // Students of a course that attend this session (by shift)
 function studentFilter(course, sessionDef) {
-  const filter = { course };
-  if (sessionDef?.shift === "Day") filter.shift = "Day";
-  if (sessionDef?.shift === "Morning") filter.shift = { $ne: "Day" }; // older records without a shift count as Morning
-  return filter;
+  if (!sessionDef) return { course };
+  return { course, ...sessionStudentFilter(sessionDef.name, sessionDef.shift) };
 }
 
 // Load students of a course together with any attendance already saved for that session

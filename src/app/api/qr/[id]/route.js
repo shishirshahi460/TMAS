@@ -6,7 +6,8 @@ import Attendance from "@/models/Attendance";
 import Student from "@/models/Student";
 import Session from "@/models/Session";
 import { requireAuth } from "@/lib/auth";
-import { STEP_MS, currentSlot, tokenFor, canManageCourse, shiftFilter } from "@/lib/qr";
+import { STEP_MS, currentSlot, tokenFor, canManageCourse } from "@/lib/qr";
+import { sessionStudentFilter } from "@/lib/studentSessions";
 
 export const dynamic = "force-dynamic";
 
@@ -45,7 +46,10 @@ export async function GET(request, { params }) {
         session: qr.session,
         source: "qr",
       }),
-      Student.countDocuments({ course: qr.course, ...shiftFilter(sessionDef?.shift) }),
+      Student.countDocuments({
+        course: qr.course,
+        ...(sessionDef ? sessionStudentFilter(sessionDef.name, sessionDef.shift) : {}),
+      }),
     ]);
 
     return NextResponse.json({

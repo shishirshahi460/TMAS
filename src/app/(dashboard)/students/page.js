@@ -8,9 +8,8 @@ import Button from "@/components/ui/Button";
 import Modal from "@/components/ui/Modal";
 import Badge from "@/components/ui/Badge";
 import { Input, Select } from "@/components/ui/Field";
-import { SHIFTS } from "@/lib/schedule";
 
-const empty = { name: "", lcid: "", phone: "", semester: "1", course: "", faculty: "", shift: "Morning" };
+const empty = { name: "", lcid: "", phone: "", semester: "1", course: "", faculty: "", sessions: [] };
 
 function randomPassword() {
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
@@ -19,9 +18,12 @@ function randomPassword() {
   return Array.from(bytes, (b) => chars[b % chars.length]).join("");
 }
 
+const sessionText = (s) => (s.sessions?.length ? s.sessions.join(", ") : `${s.shift || "Morning"} (shift)`);
+
 export default function StudentsPage() {
   const [students, setStudents] = useState([]);
   const [courses, setCourses] = useState([]);
+  const [sessions, setSessions] = useState([]);
   const [faculties, setFaculties] = useState([]);
   const [loading, setLoading] = useState(true);
   const [canAccounts, setCanAccounts] = useState(false);
@@ -30,7 +32,7 @@ export default function StudentsPage() {
   const [fCourse, setFCourse] = useState("");
   const [fSemester, setFSemester] = useState("");
   const [fFaculty, setFFaculty] = useState("");
-  const [fShift, setFShift] = useState("");
+  const [fSession, setFSession] = useState("");
 
   const [modal, setModal] = useState(false);
   const [editing, setEditing] = useState(null);
@@ -39,7 +41,6 @@ export default function StudentsPage() {
   const [saving, setSaving] = useState(false);
   const [viewing, setViewing] = useState(null);
 
-  // Portal account modal
   const [acct, setAcct] = useState(null);
   const [acctForm, setAcctForm] = useState({ password: "", active: true });
   const [acctError, setAcctError] = useState("");
@@ -51,22 +52,23 @@ export default function StudentsPage() {
     if (fCourse) params.set("course", fCourse);
     if (fSemester) params.set("semester", fSemester);
     if (fFaculty) params.set("faculty", fFaculty);
-    if (fShift) params.set("shift", fShift);
+    if (fSession) params.set("session", fSession);
     const res = await (await fetch(`/api/students?${params}`)).json();
     if (res.success) {
       setStudents(res.data);
       setFaculties(res.faculties || []);
     }
     setLoading(false);
-  }, [q, fCourse, fSemester, fFaculty, fShift]);
+  }, [q, fCourse, fSemester, fFaculty, fSession]);
 
   useEffect(() => {
-    const t = setTimeout(load, 250); // small delay while typing in search
+    const t = setTimeout(load, 250);
     return () => clearTimeout(t);
   }, [load]);
 
   useEffect(() => {
     fetch("/api/courses").then((r) => r.json()).then((r) => r.success && setCourses(r.data));
+    fetch("/api/sessions").then((r) => r.json()).then((r) => r.success && setSessions(r.data));
     fetch("/api/auth/me")
       .then((r) => r.json())
       .then((r) => setCanAccounts(!!r.user?.can?.manage_student_accounts));
@@ -81,6 +83,8 @@ export default function StudentsPage() {
 
   function openEdit(s) {
     setEditing(s);
+    // Older students without sessions start with the sessions of their shift
+    const fallback = sessions.filter((x) => x.shift === (s.shift === "Day" ? "Day" : "Morning")).map((x) => x.name);
     setForm({
       name: s.name,
       lcid: s.lcid,
@@ -88,14 +92,22 @@ export default function StudentsPage() {
       semester: String(s.semester),
       course: s.course?._id || "",
       faculty: s.faculty,
-      shift: s.shift || "Morning",
+      sessions: s.sessions?.length ? s.sessions : fallback,
     });
     setError("");
     setModal(true);
   }
 
+  function toggleSession(name) {
+    setForm((f) => ({
+      ...f,
+      sessions: f.sessions.includes(name) ? f.sessions.filter((x) => x !== name) : [...f.sessions, name],
+    }));
+  }
+
   async function save(e) {
     e.preventDefault();
+    if (form.sessions.length === 0) return setError("Select at least one session");
     setSaving(true);
     setError("");
     const res = await (
@@ -182,9 +194,9 @@ export default function StudentsPage() {
             <option value="">All faculties</option>
             {faculties.map((f) => <option key={f} value={f}>{f}</option>)}
           </Select>
-          <Select value={fShift} onChange={(e) => setFShift(e.target.value)}>
-            <option value="">All shifts</option>
-            {SHIFTS.map((s) => <option key={s} value={s}>{s}</option>)}
+          <Select value={fSession} onChange={(e) => setFSession(e.target.value)}>
+            <option value="">All sessions</option>
+            {sessions.map((s) => <option key={s._id} value={s.name}>{s.name}</option>)}
           </Select>
         </div>
       </Card>
@@ -202,7 +214,7 @@ export default function StudentsPage() {
                 <th className="p-4 font-medium">LCID</th>
                 <th className="p-4 font-medium">Course</th>
                 <th className="p-4 font-medium">Semester</th>
-                <th className="p-4 font-medium">Shift</th>
+                <th className="p-4 font-medium">Sessions</th>
                 <th className="p-4 font-medium">Faculty</th>
                 <th className="p-4 font-medium">Portal</th>
                 <th className="p-4 font-medium text-right">Actions</th>
@@ -215,7 +227,7 @@ export default function StudentsPage() {
                   <td className="p-4">{s.lcid}</td>
                   <td className="p-4">{s.course?.name}</td>
                   <td className="p-4">{s.semester}</td>
-                  <td className="p-4">{s.shift || "Morning"}</td>
+                  <td className="p-4">{sessionText(s)}</td>
                   <td className="p-4">{s.faculty}</td>
                   <td className="p-4">
                     <Badge variant={s.portalActive ? "Present" : "default"}>
@@ -254,10 +266,28 @@ export default function StudentsPage() {
               {courses.map((c) => <option key={c._id} value={c._id}>{c.name}</option>)}
             </Select>
           </div>
-          <Select label="Shift" value={form.shift} onChange={(e) => setForm({ ...form, shift: e.target.value })}>
-            <option value="Morning">Morning</option>
-            <option value="Day">Day</option>
-          </Select>
+
+          <div>
+            <p className="block text-sm font-medium mb-1.5">Sessions</p>
+            <div className="space-y-2 border border-neutral-200 rounded-lg p-3">
+              {sessions.length === 0 && <p className="text-sm text-neutral-500">No sessions set up. Add them in Settings &gt; Timetable.</p>}
+              {sessions.map((s) => (
+                <label key={s._id} className="flex items-center gap-2 text-sm cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={form.sessions.includes(s.name)}
+                    onChange={() => toggleSession(s.name)}
+                    className="accent-black"
+                  />
+                  {s.name} <span className="text-neutral-400">({s.time})</span>
+                </label>
+              ))}
+            </div>
+            <p className="text-xs text-neutral-400 mt-1.5">
+              The student appears in attendance and QR only for the sessions selected here.
+            </p>
+          </div>
+
           <Input label="Faculty" required value={form.faculty} onChange={(e) => setForm({ ...form, faculty: e.target.value })} placeholder="e.g. Multimedia" />
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="secondary" onClick={() => setModal(false)}>Cancel</Button>
@@ -275,7 +305,7 @@ export default function StudentsPage() {
             <dt className="text-neutral-500">Phone</dt><dd className="col-span-2">{viewing.phone}</dd>
             <dt className="text-neutral-500">Course</dt><dd className="col-span-2">{viewing.course?.name}</dd>
             <dt className="text-neutral-500">Semester</dt><dd className="col-span-2">{viewing.semester}</dd>
-            <dt className="text-neutral-500">Shift</dt><dd className="col-span-2">{viewing.shift || "Morning"}</dd>
+            <dt className="text-neutral-500">Sessions</dt><dd className="col-span-2">{sessionText(viewing)}</dd>
             <dt className="text-neutral-500">Faculty</dt><dd className="col-span-2">{viewing.faculty}</dd>
             <dt className="text-neutral-500">Portal</dt><dd className="col-span-2">{viewing.portalActive ? "Active" : "No access"}</dd>
           </dl>
@@ -307,12 +337,7 @@ export default function StudentsPage() {
                   className="w-full px-3 py-2 border border-neutral-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-black bg-white"
                   autoComplete="off"
                 />
-                <Button
-                  type="button"
-                  variant="secondary"
-                  onClick={() => setAcctForm({ ...acctForm, password: randomPassword() })}
-                  title="Generate password"
-                >
+                <Button type="button" variant="secondary" onClick={() => setAcctForm({ ...acctForm, password: randomPassword() })} title="Generate password">
                   <Wand2 size={16} />
                 </Button>
               </div>

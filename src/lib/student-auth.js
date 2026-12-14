@@ -56,6 +56,7 @@ export async function requireStudent() {
         semester: s.semester,
         faculty: s.faculty,
         shift: s.shift || "Morning",
+        sessions: s.sessions || [],
         photo: s.photo || "",
         courseId: s.course ? String(s.course._id) : null,
         courseName: s.course?.name || "",

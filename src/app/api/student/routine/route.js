@@ -2,16 +2,16 @@ import { NextResponse } from "next/server";
 import connectDB from "@/lib/db";
 import Routine from "@/models/Routine";
 import { requireStudent } from "@/lib/student-auth";
+import { studentAttends } from "@/lib/studentSessions";
 
 export const dynamic = "force-dynamic";
 
-// Only the logged-in student's own course and shift. No ids in the request.
+// Only the logged-in student's own course and sessions. No ids in the request.
 export async function GET() {
   const { error, student } = await requireStudent();
   if (error) return error;
   try {
     await connectDB();
-    const myShift = student.shift === "Day" ? "Day" : "Morning";
 
     const list = student.courseId
       ? await Routine.find({ course: student.courseId })
@@ -19,7 +19,9 @@ export async function GET() {
           .lean()
       : [];
 
-    const mine = list.filter((r) => r.session && r.session.shift === myShift);
+    const mine = list.filter(
+      (r) => r.session && studentAttends(student, r.session.name, r.session.shift)
+    );
 
     const days = Array.from({ length: 7 }, (_, day) => ({
       day,
@@ -37,7 +39,7 @@ export async function GET() {
     return NextResponse.json({
       success: true,
       course: student.courseName,
-      shift: myShift,
+      shift: student.sessions?.length ? student.sessions.join(", ") : student.shift,
       days,
     });
   } catch {
