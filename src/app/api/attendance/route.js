@@ -25,8 +25,8 @@ async function canManageCourse(session, courseId) {
 
 // Students of a course that attend this session (by shift)
 function studentFilter(course, sessionDef) {
-  if (!sessionDef) return { course };
-  return { course, ...sessionStudentFilter(sessionDef.name, sessionDef.shift) };
+  if (!sessionDef) return { courses: course };
+  return { courses: course, ...sessionStudentFilter(sessionDef.name, sessionDef.shift) };
 }
 
 // Load students of a course together with any attendance already saved for that session

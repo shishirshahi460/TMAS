@@ -47,7 +47,7 @@ async function perStudentReport({ courseId, from, to, title, subtitle, filename 
   const course = await Course.findById(courseId).lean();
   if (!course) throw new ReportError("Course not found", 404);
 
-  const students = await Student.find({ course: courseId }).sort({ name: 1 }).lean();
+  const students = await Student.find({ courses: courseId }).sort({ name: 1 }).lean();
 
   const agg = await Attendance.aggregate([
     { $match: { course: oid(courseId), ...dateRange(from, to) } },
@@ -110,27 +110,40 @@ export async function buildReport(params, session) {
   if (type === "student") {
     if (!lcid?.trim()) throw new ReportError("Enter the student's LCID");
     const student = await Student.findOne({ lcid: lcid.trim().toUpperCase() })
+      .populate("courses", "name")
       .populate("course", "name")
       .lean();
     if (!student) throw new ReportError("No student found with that LCID", 404);
-    if (!canCourse(student.course._id)) throw new ReportError("Forbidden", 403);
 
-    const records = await Attendance.find({
-      student: student._id,
-      ...dateRange(from, to),
-    })
+    const enrolled = student.courses?.length ? student.courses : student.course ? [student.course] : [];
+    if (!enrolled.some((c) => canCourse(c._id))) throw new ReportError("Forbidden", 403);
+
+    const match = { student: student._id, ...dateRange(from, to) };
+    // A teacher only sees records of their own courses
+    if (allowed) match.course = { $in: allowed.map(oid) };
+
+    const records = await Attendance.find(match)
       .populate("course", "name")
       .sort({ date: -1, session: 1 })
       .lean();
 
-    const present = records.filter((r) => r.status === "Present").length;
-    const late = records.filter((r) => r.status === "Late").length;
-    const absent = records.filter((r) => r.status === "Absent").length;
-    const total = records.length;
+    const tally = (list) => {
+      const present = list.filter((r) => r.status === "Present").length;
+      const late = list.filter((r) => r.status === "Late").length;
+      const absent = list.filter((r) => r.status === "Absent").length;
+      return { present, late, absent, total: list.length, percent: percentage(present, late, list.length) };
+    };
+
+    const all = tally(records);
+    const names = [...new Set(records.map((r) => r.course?.name || ""))].sort();
+    const perCourse = names.map((n) => ({ n, ...tally(records.filter((r) => (r.course?.name || "") === n)) }));
+    const avg = perCourse.length
+      ? Math.round((perCourse.reduce((s, c) => s + c.percent, 0) / perCourse.length) * 10) / 10
+      : 0;
 
     return {
       title: `Student Attendance Report: ${student.name}`,
-      subtitle: `LCID ${student.lcid} | ${student.course.name} | Semester ${student.semester}${
+      subtitle: `LCID ${student.lcid} | ${enrolled.map((c) => c.name).join(", ")} | Semester ${student.semester}${
         from || to ? ` | ${from || "start"} to ${to || "today"}` : ""
       }`,
       filename: `student-${student.lcid}`,
@@ -147,11 +160,13 @@ export async function buildReport(params, session) {
         status: r.status,
       })),
       summary: [
-        { label: "Total classes recorded", value: total },
-        { label: "Classes attended (Present + Late)", value: present + late },
-        { label: "Late", value: late },
-        { label: "Total absences", value: absent },
-        { label: "Attendance %", value: `${percentage(present, late, total)}%` },
+        { label: "Total classes recorded", value: all.total },
+        { label: "Classes attended (Present + Late)", value: all.present + all.late },
+        { label: "Late", value: all.late },
+        { label: "Total absences", value: all.absent },
+        { label: "Overall attendance %", value: `${all.percent}%` },
+        { label: "Average of courses %", value: `${avg}%` },
+        ...perCourse.map((c) => ({ label: `${c.n} (${c.present + c.late}/${c.total})`, value: `${c.percent}%` })),
       ],
     };
   }

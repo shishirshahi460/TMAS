@@ -9,7 +9,7 @@ import Modal from "@/components/ui/Modal";
 import Badge from "@/components/ui/Badge";
 import { Input, Select } from "@/components/ui/Field";
 
-const empty = { name: "", lcid: "", phone: "", semester: "1", course: "", faculty: "", sessions: [] };
+const empty = { name: "", lcid: "", phone: "", semester: "1", courses: [], faculty: "", sessions: [] };
 
 function randomPassword() {
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
@@ -19,6 +19,8 @@ function randomPassword() {
 }
 
 const sessionText = (s) => (s.sessions?.length ? s.sessions.join(", ") : `${s.shift || "Morning"} (shift)`);
+const courseList = (s) => (s.courses?.length ? s.courses : s.course ? [s.course] : []);
+const courseText = (s) => courseList(s).map((c) => c.name).join(", ") || "-";
 
 export default function StudentsPage() {
   const [students, setStudents] = useState([]);
@@ -76,21 +78,22 @@ export default function StudentsPage() {
 
   function openAdd() {
     setEditing(null);
-    setForm({ ...empty, course: courses[0]?._id || "" });
+    setForm({ ...empty, courses: courses[0] ? [courses[0]._id] : [] });
     setError("");
     setModal(true);
   }
 
   function openEdit(s) {
     setEditing(s);
-    // Older students without sessions start with the sessions of their shift
     const fallback = sessions.filter((x) => x.shift === (s.shift === "Day" ? "Day" : "Morning")).map((x) => x.name);
+    // A teacher can only change the courses they teach; others are kept by the server
+    const mine = new Set(courses.map((c) => c._id));
     setForm({
       name: s.name,
       lcid: s.lcid,
       phone: s.phone,
       semester: String(s.semester),
-      course: s.course?._id || "",
+      courses: courseList(s).map((c) => c._id).filter((id) => mine.has(id)),
       faculty: s.faculty,
       sessions: s.sessions?.length ? s.sessions : fallback,
     });
@@ -98,15 +101,16 @@ export default function StudentsPage() {
     setModal(true);
   }
 
-  function toggleSession(name) {
+  function toggle(field, value) {
     setForm((f) => ({
       ...f,
-      sessions: f.sessions.includes(name) ? f.sessions.filter((x) => x !== name) : [...f.sessions, name],
+      [field]: f[field].includes(value) ? f[field].filter((x) => x !== value) : [...f[field], value],
     }));
   }
 
   async function save(e) {
     e.preventDefault();
+    if (form.courses.length === 0) return setError("Select at least one course");
     if (form.sessions.length === 0) return setError("Select at least one session");
     setSaving(true);
     setError("");
@@ -212,7 +216,7 @@ export default function StudentsPage() {
               <tr className="text-left text-neutral-500 border-b border-neutral-200">
                 <th className="p-4 font-medium">Name</th>
                 <th className="p-4 font-medium">LCID</th>
-                <th className="p-4 font-medium">Course</th>
+                <th className="p-4 font-medium">Courses</th>
                 <th className="p-4 font-medium">Semester</th>
                 <th className="p-4 font-medium">Sessions</th>
                 <th className="p-4 font-medium">Faculty</th>
@@ -225,7 +229,7 @@ export default function StudentsPage() {
                 <tr key={s._id} className="border-b border-neutral-100 last:border-0">
                   <td className="p-4 font-medium">{s.name}</td>
                   <td className="p-4">{s.lcid}</td>
-                  <td className="p-4">{s.course?.name}</td>
+                  <td className="p-4">{courseText(s)}</td>
                   <td className="p-4">{s.semester}</td>
                   <td className="p-4">{sessionText(s)}</td>
                   <td className="p-4">{s.faculty}</td>
@@ -258,13 +262,26 @@ export default function StudentsPage() {
           <Input label="Student name" required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
           <Input label="LCID" required value={form.lcid} onChange={(e) => setForm({ ...form, lcid: e.target.value })} />
           <Input label="Phone number" required value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
-          <div className="grid grid-cols-2 gap-3">
-            <Select label="Semester" value={form.semester} onChange={(e) => setForm({ ...form, semester: e.target.value })}>
-              {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => <option key={n} value={n}>Semester {n}</option>)}
-            </Select>
-            <Select label="Course" required value={form.course} onChange={(e) => setForm({ ...form, course: e.target.value })}>
-              {courses.map((c) => <option key={c._id} value={c._id}>{c.name}</option>)}
-            </Select>
+          <Select label="Semester" value={form.semester} onChange={(e) => setForm({ ...form, semester: e.target.value })}>
+            {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => <option key={n} value={n}>Semester {n}</option>)}
+          </Select>
+
+          <div>
+            <p className="block text-sm font-medium mb-1.5">Courses</p>
+            <div className="space-y-2 border border-neutral-200 rounded-lg p-3">
+              {courses.map((c) => (
+                <label key={c._id} className="flex items-center gap-2 text-sm cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={form.courses.includes(c._id)}
+                    onChange={() => toggle("courses", c._id)}
+                    className="accent-black"
+                  />
+                  {c.name}
+                </label>
+              ))}
+            </div>
+            <p className="text-xs text-neutral-400 mt-1.5">A student can attend more than one course.</p>
           </div>
 
           <div>
@@ -276,7 +293,7 @@ export default function StudentsPage() {
                   <input
                     type="checkbox"
                     checked={form.sessions.includes(s.name)}
-                    onChange={() => toggleSession(s.name)}
+                    onChange={() => toggle("sessions", s.name)}
                     className="accent-black"
                   />
                   {s.name} <span className="text-neutral-400">({s.time})</span>
@@ -284,7 +301,7 @@ export default function StudentsPage() {
               ))}
             </div>
             <p className="text-xs text-neutral-400 mt-1.5">
-              The student appears in attendance and QR only for the sessions selected here.
+              The student appears in attendance and QR only for the sessions selected here, in every enrolled course.
             </p>
           </div>
 
@@ -303,7 +320,7 @@ export default function StudentsPage() {
             <dt className="text-neutral-500">Name</dt><dd className="col-span-2 font-medium">{viewing.name}</dd>
             <dt className="text-neutral-500">LCID</dt><dd className="col-span-2">{viewing.lcid}</dd>
             <dt className="text-neutral-500">Phone</dt><dd className="col-span-2">{viewing.phone}</dd>
-            <dt className="text-neutral-500">Course</dt><dd className="col-span-2">{viewing.course?.name}</dd>
+            <dt className="text-neutral-500">Courses</dt><dd className="col-span-2">{courseText(viewing)}</dd>
             <dt className="text-neutral-500">Semester</dt><dd className="col-span-2">{viewing.semester}</dd>
             <dt className="text-neutral-500">Sessions</dt><dd className="col-span-2">{sessionText(viewing)}</dd>
             <dt className="text-neutral-500">Faculty</dt><dd className="col-span-2">{viewing.faculty}</dd>

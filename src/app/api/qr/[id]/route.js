@@ -47,7 +47,7 @@ export async function GET(request, { params }) {
         source: "qr",
       }),
       Student.countDocuments({
-        course: qr.course,
+        courses: qr.course,
         ...(sessionDef ? sessionStudentFilter(sessionDef.name, sessionDef.shift) : {}),
       }),
     ]);

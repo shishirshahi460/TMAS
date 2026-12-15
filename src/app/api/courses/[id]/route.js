@@ -36,7 +36,7 @@ export async function DELETE(request, { params }) {
   try {
     const { id } = await params;
     await connectDB();
-    const used = await Student.countDocuments({ course: id });
+    const used = await Student.countDocuments({ courses: id });
     if (used > 0) {
       return NextResponse.json(
         { success: false, error: `Cannot delete: ${used} student(s) are enrolled in this course` },

@@ -25,23 +25,15 @@ export default function StudentRoutinePage() {
   }, []);
 
   if (error) {
-    return (
-      <div className="p-4 rounded-lg border border-red-200 bg-red-50 text-red-700 text-sm">{error}</div>
-    );
+    return <div className="p-4 rounded-lg border border-red-200 bg-red-50 text-red-700 text-sm">{error}</div>;
   }
-
   if (!data) {
-    return (
-      <div className="flex justify-center py-24 text-neutral-500"><Loader2 className="animate-spin" /></div>
-    );
+    return <div className="flex justify-center py-24 text-neutral-500"><Loader2 className="animate-spin" /></div>;
   }
 
   return (
     <div>
-      <PageHeader
-        title="Routine"
-        description={`${data.course || "Your course"} | ${data.shift} shift`}
-      />
+      <PageHeader title="Routine" description={`${data.course || "Your courses"} | ${data.shift}`} />
 
       <div className="space-y-3">
         {data.days.map((d) => (
@@ -51,7 +43,6 @@ export default function StudentRoutinePage() {
                 <p className="font-semibold">{WEEKDAYS[d.day].long}</p>
                 {d.day === today && <Badge variant="Present">Today</Badge>}
               </div>
-
               <div className="flex-1">
                 {d.items.length === 0 ? (
                   <p className="text-sm text-neutral-400">No scheduled class</p>
@@ -59,7 +50,7 @@ export default function StudentRoutinePage() {
                   <ul className="space-y-2">
                     {d.items.map((i) => (
                       <li key={i._id} className="rounded-lg bg-neutral-100 p-3 text-sm">
-                        <p className="font-medium">{data.course}</p>
+                        <p className="font-medium">{i.course}</p>
                         <p className="text-neutral-600">{i.session} | {i.time}</p>
                         {i.note && <p className="text-xs text-neutral-500 mt-1">{i.note}</p>}
                       </li>

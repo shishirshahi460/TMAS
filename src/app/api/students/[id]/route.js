@@ -5,11 +5,18 @@ import Teacher from "@/models/Teacher";
 import Attendance from "@/models/Attendance";
 import { requireAuth } from "@/lib/auth";
 import { resolveSessions } from "@/lib/studentSessions";
+import { resolveCourses, courseIdsOf } from "@/lib/studentCourses";
 
-async function canAccess(session, student) {
-  if (session.role === "admin") return true;
+async function allowedIds(session) {
+  if (session.role === "admin") return null;
   const t = await Teacher.findById(session.id).lean();
-  return (t?.courses || []).map(String).includes(String(student.course));
+  return (t?.courses || []).map(String);
+}
+
+// A teacher can reach a student who is in at least one of their courses
+function canAccess(allowed, student) {
+  if (!allowed) return true;
+  return courseIdsOf(student).some((id) => allowed.includes(id));
 }
 
 export async function GET(request, { params }) {
@@ -18,9 +25,9 @@ export async function GET(request, { params }) {
   try {
     const { id } = await params;
     await connectDB();
-    const student = await Student.findById(id).select("-photo").populate("course", "name").lean();
+    const student = await Student.findById(id).select("-photo").populate("courses", "name").lean();
     if (!student) return NextResponse.json({ success: false, error: "Not found" }, { status: 404 });
-    if (!(await canAccess(session, { course: student.course._id }))) {
+    if (!canAccess(await allowedIds(session), student)) {
       return NextResponse.json({ success: false, error: "Forbidden" }, { status: 403 });
     }
     return NextResponse.json({ success: true, data: JSON.parse(JSON.stringify(student)) });
@@ -36,11 +43,28 @@ export async function PUT(request, { params }) {
     const { id } = await params;
     const body = await request.json();
     await connectDB();
+
     const existing = await Student.findById(id).lean();
     if (!existing) return NextResponse.json({ success: false, error: "Not found" }, { status: 404 });
-    if (!(await canAccess(session, existing)) || !(await canAccess(session, { course: body.course }))) {
+
+    const allowed = await allowedIds(session);
+    if (!canAccess(allowed, existing)) {
       return NextResponse.json({ success: false, error: "Forbidden" }, { status: 403 });
     }
+
+    const c = await resolveCourses(body.courses);
+    if (c.error) return NextResponse.json({ success: false, error: c.error }, { status: 400 });
+
+    let finalCourses = c.courses;
+    if (allowed) {
+      if (!c.courses.every((cid) => allowed.includes(cid))) {
+        return NextResponse.json({ success: false, error: "Forbidden" }, { status: 403 });
+      }
+      // Keep courses that belong to other teachers
+      const keep = courseIdsOf(existing).filter((cid) => !allowed.includes(cid));
+      finalCourses = [...new Set([...c.courses, ...keep])];
+    }
+
     const r = await resolveSessions(body.sessions);
     if (r.error) return NextResponse.json({ success: false, error: r.error }, { status: 400 });
 
@@ -51,7 +75,8 @@ export async function PUT(request, { params }) {
         lcid: body.lcid,
         phone: body.phone,
         semester: body.semester,
-        course: body.course,
+        course: finalCourses[0],
+        courses: finalCourses,
         faculty: body.faculty,
         sessions: r.sessions,
         shift: r.shift,
@@ -73,7 +98,7 @@ export async function DELETE(request, { params }) {
     await connectDB();
     const existing = await Student.findById(id).lean();
     if (!existing) return NextResponse.json({ success: false, error: "Not found" }, { status: 404 });
-    if (!(await canAccess(session, existing))) {
+    if (!canAccess(await allowedIds(session), existing)) {
       return NextResponse.json({ success: false, error: "Forbidden" }, { status: 403 });
     }
     await Attendance.deleteMany({ student: id });

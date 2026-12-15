@@ -32,8 +32,7 @@ async function verifyStudentToken(token) {
 const unauthorized = () =>
   Response.json({ success: false, error: "Unauthorized" }, { status: 401 });
 
-// Verifies the cookie AND re-reads the student from the database on every request,
-// so a deactivated student loses access immediately.
+// Verifies the cookie AND re-reads the student from the database on every request.
 export async function requireStudent() {
   const store = await cookies();
   const token = store.get(STUDENT_COOKIE)?.value;
@@ -43,9 +42,12 @@ export async function requireStudent() {
   try {
     await connectDB();
     const s = await Student.findById(payload.id)
+      .populate("courses", "name")
       .populate("course", "name")
       .lean();
     if (!s || !s.portalActive) return { error: unauthorized() };
+
+    const list = s.courses?.length ? s.courses : s.course ? [s.course] : [];
 
     return {
       student: {
@@ -58,8 +60,10 @@ export async function requireStudent() {
         shift: s.shift || "Morning",
         sessions: s.sessions || [],
         photo: s.photo || "",
-        courseId: s.course ? String(s.course._id) : null,
-        courseName: s.course?.name || "",
+        courseId: list[0] ? String(list[0]._id) : null,
+        courseIds: list.map((c) => String(c._id)),
+        courses: list.map((c) => ({ id: String(c._id), name: c.name })),
+        courseName: list.map((c) => c.name).join(", "),
       },
     };
   } catch {

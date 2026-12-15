@@ -35,7 +35,8 @@ export async function GET() {
         .populate("teacher", "name")
         .lean(),
       Student.aggregate([
-        { $group: { _id: "$course", count: { $sum: 1 } } },
+        { $unwind: "$courses" },
+        { $group: { _id: "$courses", count: { $sum: 1 } } },
         {
           $lookup: {
             from: "courses",

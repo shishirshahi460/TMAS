@@ -31,7 +31,7 @@ export async function POST(request) {
     if (!verifyToken(qr.secret, t, now)) {
       return fail("This QR code has expired. Scan the code that is showing on the screen now.");
     }
-    if (String(qr.course) !== String(student.courseId)) {
+    if (!student.courseIds.includes(String(qr.course))) {
       return fail("This class is not for your course.", 403);
     }
 

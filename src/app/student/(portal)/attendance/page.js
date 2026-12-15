@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Loader2, Percent, CheckCircle2, XCircle, Clock } from "lucide-react";
+import { Loader2, Percent, CheckCircle2, XCircle, Clock, Gauge } from "lucide-react";
 import PageHeader from "@/components/ui/PageHeader";
 import StatCard from "@/components/ui/StatCard";
 import { Card, CardHeader, CardBody } from "@/components/ui/Card";
@@ -10,15 +10,18 @@ import { Select } from "@/components/ui/Field";
 
 export default function StudentAttendancePage() {
   const [month, setMonth] = useState("");
+  const [course, setCourse] = useState("");
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
   const load = useCallback(async () => {
     setLoading(true);
-    const qs = month ? `?month=${month}` : "";
+    const p = new URLSearchParams();
+    if (month) p.set("month", month);
+    if (course) p.set("course", course);
     try {
-      const res = await (await fetch(`/api/student/attendance${qs}`)).json();
+      const res = await (await fetch(`/api/student/attendance?${p}`)).json();
       if (res.success) {
         setData(res);
         setError("");
@@ -27,46 +30,83 @@ export default function StudentAttendancePage() {
       setError("Could not load attendance");
     }
     setLoading(false);
-  }, [month]);
+  }, [month, course]);
 
   useEffect(() => {
     load();
   }, [load]);
 
   if (error) {
-    return (
-      <div className="p-4 rounded-lg border border-red-200 bg-red-50 text-red-700 text-sm">
-        {error}
-      </div>
-    );
+    return <div className="p-4 rounded-lg border border-red-200 bg-red-50 text-red-700 text-sm">{error}</div>;
   }
-
   if (!data) {
-    return (
-      <div className="flex justify-center py-24 text-neutral-500">
-        <Loader2 className="animate-spin" />
-      </div>
-    );
+    return <div className="flex justify-center py-24 text-neutral-500"><Loader2 className="animate-spin" /></div>;
   }
 
-  const { overall, months, records } = data;
+  const { overall, averageOfCourses, byCourse, months, records } = data;
 
   return (
     <div>
-      <PageHeader
-        title="My Attendance"
-        description="Your attendance history and monthly summary."
-      />
+      <PageHeader title="My Attendance" description="Attendance of every course, with the overall average." />
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCard label="Attendance" value={`${overall.percent}%`} icon={Percent} hint={`${overall.total} classes`} />
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
+        <StatCard label="Overall attendance" value={`${overall.percent}%`} icon={Percent} hint={`${overall.total} classes, all courses`} />
+        <StatCard label="Average of courses" value={`${averageOfCourses}%`} icon={Gauge} hint="Mean of course %" />
         <StatCard label="Present" value={overall.present} icon={CheckCircle2} />
         <StatCard label="Late" value={overall.late} icon={Clock} />
         <StatCard label="Absent" value={overall.absent} icon={XCircle} />
       </div>
 
       <Card className="mt-4">
-        <CardHeader title="Monthly summary" />
+        <CardHeader title="By course" />
+        <CardBody className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="text-left text-neutral-500 border-b border-neutral-200">
+                <th className="pb-2 font-medium">Course</th>
+                <th className="pb-2 font-medium">Present</th>
+                <th className="pb-2 font-medium">Late</th>
+                <th className="pb-2 font-medium">Absent</th>
+                <th className="pb-2 font-medium">Total</th>
+                <th className="pb-2 font-medium">%</th>
+              </tr>
+            </thead>
+            <tbody>
+              {byCourse.map((c) => (
+                <tr key={c.courseId} className="border-b border-neutral-100 last:border-0">
+                  <td className="py-2.5 font-medium">{c.name}</td>
+                  <td className="py-2.5">{c.present}</td>
+                  <td className="py-2.5">{c.late}</td>
+                  <td className="py-2.5">{c.absent}</td>
+                  <td className="py-2.5">{c.total}</td>
+                  <td className="py-2.5 font-medium">{c.percent}%</td>
+                </tr>
+              ))}
+              <tr className="border-t border-neutral-300 font-semibold">
+                <td className="py-2.5">Overall</td>
+                <td className="py-2.5">{overall.present}</td>
+                <td className="py-2.5">{overall.late}</td>
+                <td className="py-2.5">{overall.absent}</td>
+                <td className="py-2.5">{overall.total}</td>
+                <td className="py-2.5">{overall.percent}%</td>
+              </tr>
+            </tbody>
+          </table>
+        </CardBody>
+      </Card>
+
+      <Card className="mt-4">
+        <CardHeader
+          title="Monthly summary"
+          action={
+            <div className="w-48">
+              <Select value={course} onChange={(e) => setCourse(e.target.value)}>
+                <option value="">All courses</option>
+                {byCourse.map((c) => <option key={c.courseId} value={c.courseId}>{c.name}</option>)}
+              </Select>
+            </div>
+          }
+        />
         <CardBody className="overflow-x-auto">
           {months.length === 0 ? (
             <p className="text-sm text-neutral-500 text-center py-8">No attendance recorded yet.</p>
@@ -104,9 +144,7 @@ export default function StudentAttendancePage() {
             <div className="w-40">
               <Select value={month} onChange={(e) => setMonth(e.target.value)}>
                 <option value="">Latest</option>
-                {months.map((m) => (
-                  <option key={m.month} value={m.month}>{m.month}</option>
-                ))}
+                {months.map((m) => <option key={m.month} value={m.month}>{m.month}</option>)}
               </Select>
             </div>
           }
@@ -121,6 +159,7 @@ export default function StudentAttendancePage() {
               <thead>
                 <tr className="text-left text-neutral-500 border-b border-neutral-200">
                   <th className="pb-2 font-medium">Date</th>
+                  <th className="pb-2 font-medium">Course</th>
                   <th className="pb-2 font-medium">Session</th>
                   <th className="pb-2 font-medium">Status</th>
                 </tr>
@@ -129,6 +168,7 @@ export default function StudentAttendancePage() {
                 {records.map((r) => (
                   <tr key={r._id} className="border-b border-neutral-100 last:border-0">
                     <td className="py-2.5 whitespace-nowrap">{r.date}</td>
+                    <td className="py-2.5">{r.course}</td>
                     <td className="py-2.5">{r.session}</td>
                     <td className="py-2.5"><Badge variant={r.status}>{r.status}</Badge></td>
                   </tr>
@@ -140,7 +180,7 @@ export default function StudentAttendancePage() {
       </Card>
 
       <p className="text-xs text-neutral-400 mt-4">
-        Attendance % counts Present and Late as attended. Showing up to 200 latest records.
+        Overall = all attended classes / all recorded classes. Average of courses = mean of each course %. Present and Late count as attended.
       </p>
     </div>
   );

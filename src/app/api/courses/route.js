@@ -19,7 +19,10 @@ export async function GET() {
       filter = { _id: { $in: t?.courses || [] } };
     }
     const courses = await Course.find(filter).sort({ name: 1 }).lean();
-    const counts = await Student.aggregate([{ $group: { _id: "$course", n: { $sum: 1 } } }]);
+    const counts = await Student.aggregate([
+      { $unwind: "$courses" },
+      { $group: { _id: "$courses", n: { $sum: 1 } } },
+    ]);
     const map = Object.fromEntries(counts.map((c) => [String(c._id), c.n]));
     const data = courses.map((c) => ({
       ...c,

@@ -4,6 +4,7 @@ import Student from "@/models/Student";
 import Teacher from "@/models/Teacher";
 import { requireAuth } from "@/lib/auth";
 import { resolveSessions } from "@/lib/studentSessions";
+import { resolveCourses } from "@/lib/studentCourses";
 
 export const dynamic = "force-dynamic";
 
@@ -30,9 +31,9 @@ export async function GET(request) {
 
     if (allowed) {
       if (course && !allowed.includes(course)) return NextResponse.json({ success: true, data: [] });
-      filter.course = course ? course : { $in: allowed };
+      filter.courses = course ? course : { $in: allowed };
     } else if (course) {
-      filter.course = course;
+      filter.courses = course;
     }
     if (semester) filter.semester = Number(semester);
     if (faculty) filter.faculty = faculty;
@@ -42,7 +43,12 @@ export async function GET(request) {
       filter.$or = [{ name: { $regex: safe, $options: "i" } }, { lcid: { $regex: safe, $options: "i" } }];
     }
 
-    const students = await Student.find(filter).select("-photo").populate("course", "name").sort({ name: 1 }).lean();
+    const students = await Student.find(filter)
+      .select("-photo")
+      .populate("courses", "name")
+      .populate("course", "name")
+      .sort({ name: 1 })
+      .lean();
     const faculties = await Student.distinct("faculty");
     return NextResponse.json({ success: true, data: JSON.parse(JSON.stringify(students)), faculties });
   } catch (e) {
@@ -56,10 +62,15 @@ export async function POST(request) {
   try {
     const body = await request.json();
     await connectDB();
+
+    const c = await resolveCourses(body.courses);
+    if (c.error) return NextResponse.json({ success: false, error: c.error }, { status: 400 });
+
     const allowed = await allowedCourseIds(session);
-    if (allowed && !allowed.includes(String(body.course))) {
+    if (allowed && !c.courses.every((id) => allowed.includes(id))) {
       return NextResponse.json({ success: false, error: "You can only add students to your assigned courses" }, { status: 403 });
     }
+
     const r = await resolveSessions(body.sessions);
     if (r.error) return NextResponse.json({ success: false, error: r.error }, { status: 400 });
 
@@ -68,7 +79,8 @@ export async function POST(request) {
       lcid: body.lcid,
       phone: body.phone,
       semester: body.semester,
-      course: body.course,
+      course: c.course,
+      courses: c.courses,
       faculty: body.faculty,
       sessions: r.sessions,
       shift: r.shift,

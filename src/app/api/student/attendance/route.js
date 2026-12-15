@@ -2,31 +2,36 @@ import { NextResponse } from "next/server";
 import mongoose from "mongoose";
 import connectDB from "@/lib/db";
 import Attendance from "@/models/Attendance";
+import "@/models/Course";
 import { requireStudent } from "@/lib/student-auth";
 import { percentage } from "@/lib/attendance";
+import { courseStats } from "@/lib/studentStats";
 
 export const dynamic = "force-dynamic";
 
 const MONTH_RE = /^\d{4}-\d{2}$/;
 
-// Only the logged-in student's own records. There is no student id in the request.
+// Only the logged-in student's own records. No student id in the request.
 export async function GET(request) {
   const { error, student } = await requireStudent();
   if (error) return error;
   try {
     await connectDB();
     const sid = new mongoose.Types.ObjectId(student.id);
-    const month = new URL(request.url).searchParams.get("month");
+    const sp = new URL(request.url).searchParams;
+    const month = sp.get("month");
+    const course = sp.get("course");
 
-    // Per-month totals
+    const stats = await courseStats(student);
+
+    const filter = { student: sid };
+    if (course && stats.byCourse.some((c) => c.courseId === course)) {
+      filter.course = new mongoose.Types.ObjectId(course);
+    }
+
     const agg = await Attendance.aggregate([
-      { $match: { student: sid } },
-      {
-        $group: {
-          _id: { m: { $substrBytes: ["$date", 0, 7] }, s: "$status" },
-          n: { $sum: 1 },
-        },
-      },
+      { $match: filter },
+      { $group: { _id: { m: { $substrBytes: ["$date", 0, 7] }, s: "$status" }, n: { $sum: 1 } } },
     ]);
 
     const byMonth = {};
@@ -42,40 +47,31 @@ export async function GET(request) {
       })
       .sort((a, b) => b.month.localeCompare(a.month));
 
-    const sum = months.reduce(
-      (a, m) => ({
-        present: a.present + m.present,
-        late: a.late + m.late,
-        absent: a.absent + m.absent,
-      }),
-      { present: 0, late: 0, absent: 0 }
-    );
-    const total = sum.present + sum.late + sum.absent;
+    const recordFilter = { ...filter };
+    if (month && MONTH_RE.test(month)) recordFilter.date = { $regex: `^${month}` };
 
-    const filter = { student: sid };
-    if (month && MONTH_RE.test(month)) filter.date = { $regex: `^${month}` };
-
-    const records = await Attendance.find(filter)
+    const records = await Attendance.find(recordFilter)
       .sort({ date: -1, session: 1 })
       .limit(200)
-      .select("date session status")
+      .select("date session status course")
+      .populate("course", "name")
       .lean();
 
     return NextResponse.json({
       success: true,
-      overall: { ...sum, total, percent: percentage(sum.present, sum.late, total) },
+      overall: stats.overall,
+      averageOfCourses: stats.averageOfCourses,
+      byCourse: stats.byCourse,
       months,
       records: records.map((r) => ({
         _id: String(r._id),
         date: r.date,
         session: r.session,
         status: r.status,
+        course: r.course?.name || "",
       })),
     });
   } catch {
-    return NextResponse.json(
-      { success: false, error: "Could not load attendance" },
-      { status: 500 }
-    );
+    return NextResponse.json({ success: false, error: "Could not load attendance" }, { status: 500 });
   }
 }

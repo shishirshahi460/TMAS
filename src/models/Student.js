@@ -14,15 +14,15 @@ const StudentSchema = new mongoose.Schema(
     },
     phone: { type: String, required: [true, "Phone number is required"], trim: true },
     semester: { type: Number, required: [true, "Semester is required"], min: 1, max: 12 },
+    // First enrolled course (kept for older code)
     course: { type: mongoose.Schema.Types.ObjectId, ref: "Course", required: [true, "Course is required"] },
+    // All enrolled courses (always includes `course`)
+    courses: [{ type: mongoose.Schema.Types.ObjectId, ref: "Course" }],
     faculty: { type: String, required: [true, "Faculty is required"], trim: true },
 
-    // Derived from sessions (kept so older code and filters still work)
     shift: { type: String, enum: ["Morning", "Day"], default: "Morning" },
-    // Names of the class sessions this student attends
     sessions: { type: [String], default: [] },
 
-    // ---- Student portal ----
     password: { type: String, select: false },
     portalActive: { type: Boolean, default: false },
     photo: { type: String, default: "" },
@@ -32,6 +32,7 @@ const StudentSchema = new mongoose.Schema(
 
 StudentSchema.index({ name: 1 });
 StudentSchema.index({ course: 1, semester: 1 });
+StudentSchema.index({ courses: 1 });
 StudentSchema.index({ faculty: 1 });
 StudentSchema.index({ sessions: 1 });
 
