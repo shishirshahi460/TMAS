@@ -5,6 +5,7 @@ export const PERMISSIONS = [
   { key: "manage_timetable", label: "Manage timetable and routine" },
   { key: "manage_student_accounts", label: "Manage student portal accounts" },
   { key: "manage_notices", label: "Send and manage notices" },
+  { key: "manage_requests", label: "Handle student requests" },
 ];
 
 export const PERMISSION_KEYS = PERMISSIONS.map((p) => p.key);
