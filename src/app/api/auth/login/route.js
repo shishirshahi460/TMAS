@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import connectDB from "@/lib/db";
 import Teacher from "@/models/Teacher";
 import { signToken, COOKIE_NAME } from "@/lib/auth";
+import { loginGuard, retryAfter, recordFailure, clearFailures, waitText } from "@/lib/rateLimit";
 
 export const dynamic = "force-dynamic";
 
@@ -17,15 +18,28 @@ export async function POST(request) {
     }
 
     await connectDB();
-    const user = await Teacher.findOne({ email: email.toLowerCase().trim() }).select("+password");
 
-    // Same message for both cases so attackers can't tell which emails exist
-    if (!user || !user.isActive || !(await user.comparePassword(password))) {
+    const guard = loginGuard("staff", email, request);
+    const wait = await retryAfter(guard);
+    if (wait) {
+      return NextResponse.json(
+        { success: false, error: waitText(wait) },
+        { status: 429, headers: { "Retry-After": String(wait) } }
+      );
+    }
+
+    const user = await Teacher.findOne({ email: String(email).toLowerCase().trim() }).select("+password");
+
+    // Same message for every failure so attackers can't tell which emails exist
+    if (!user || !user.isActive || !(await user.comparePassword(String(password)))) {
+      await recordFailure(guard);
       return NextResponse.json(
         { success: false, error: "Invalid email or password" },
         { status: 401 }
       );
     }
+
+    await clearFailures(guard);
 
     const token = await signToken({
       id: user._id.toString(),
@@ -48,7 +62,10 @@ export async function POST(request) {
     });
 
     return response;
-  } catch (error) {
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+  } catch {
+    return NextResponse.json(
+      { success: false, error: "Something went wrong. Please try again." },
+      { status: 500 }
+    );
   }
 }

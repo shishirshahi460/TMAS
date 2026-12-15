@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import connectDB from "@/lib/db";
 import Student from "@/models/Student";
 import { signStudentToken, STUDENT_COOKIE } from "@/lib/student-auth";
+import { loginGuard, retryAfter, recordFailure, clearFailures, waitText } from "@/lib/rateLimit";
 
 export const dynamic = "force-dynamic";
 
@@ -19,16 +20,29 @@ export async function POST(request) {
     }
 
     await connectDB();
+
+    const guard = loginGuard("student", lcid, request);
+    const wait = await retryAfter(guard);
+    if (wait) {
+      return NextResponse.json(
+        { success: false, error: waitText(wait) },
+        { status: 429, headers: { "Retry-After": String(wait) } }
+      );
+    }
+
     const s = await Student.findOne({ lcid }).select("+password name lcid portalActive");
 
     // Same message for every failure so nobody can tell which IDs exist
     const ok = s && s.portalActive && s.password && (await s.comparePassword(password));
     if (!ok) {
+      await recordFailure(guard);
       return NextResponse.json(
         { success: false, error: "Invalid student ID or password" },
         { status: 401 }
       );
     }
+
+    await clearFailures(guard);
 
     const token = await signStudentToken({ id: String(s._id), lcid: s.lcid });
 
