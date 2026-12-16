@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { Users, UserCog, BookOpen, UserCheck, UserX, Loader2 } from "lucide-react";
 import {
   BarChart,
@@ -46,20 +47,54 @@ export default function OverviewPage() {
     );
   }
 
+  const teacher = data.scope === "teacher";
+
   return (
     <div>
       <PageHeader
         title="Dashboard"
-        description="Overview of the Multimedia Production Department."
+        description={
+          teacher
+            ? "Overview of your courses."
+            : "Overview of the Multimedia Production Department."
+        }
       />
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4">
-        <StatCard label="Total Students" value={data.totalStudents} icon={Users} />
-        <StatCard label="Total Teachers" value={data.totalTeachers} icon={UserCog} />
-        <StatCard label="Total Courses" value={data.totalCourses} icon={BookOpen} />
+      <div className={`grid grid-cols-1 sm:grid-cols-2 gap-4 ${teacher ? "xl:grid-cols-4" : "xl:grid-cols-5"}`}>
+        <StatCard label={teacher ? "My Students" : "Total Students"} value={data.totalStudents} icon={Users} />
+        {!teacher && <StatCard label="Total Teachers" value={data.totalTeachers} icon={UserCog} />}
+        <StatCard label={teacher ? "My Courses" : "Total Courses"} value={data.totalCourses} icon={BookOpen} />
         <StatCard label="Present Today" value={data.presentToday} icon={UserCheck} hint="Includes late" />
         <StatCard label="Absent Today" value={data.absentToday} icon={UserX} />
       </div>
+
+      {teacher && (
+        <Card className="mt-6">
+          <CardHeader title="Today's classes" description="From the weekly routine." />
+          <CardBody>
+            {data.todayClasses.length === 0 ? (
+              <p className="text-sm text-neutral-500 py-6 text-center">
+                No scheduled class today for your courses.
+              </p>
+            ) : (
+              <ul className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {data.todayClasses.map((c) => (
+                  <li key={c._id} className="rounded-lg bg-neutral-100 p-3 text-sm flex items-start justify-between gap-3">
+                    <div>
+                      <p className="font-medium">{c.course}</p>
+                      <p className="text-neutral-600">{c.session} | {c.time}</p>
+                    </div>
+                    <div className="flex flex-col gap-1 text-xs font-medium text-right">
+                      <Link href="/attendance" className="underline">Attendance</Link>
+                      <Link href="/qr" className="underline">QR</Link>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </CardBody>
+        </Card>
+      )}
 
       <div className="grid grid-cols-1 xl:grid-cols-5 gap-4 mt-6">
         <Card className="xl:col-span-2">
