@@ -8,6 +8,7 @@ import StatCard from "@/components/ui/StatCard";
 import { Card, CardHeader, CardBody } from "@/components/ui/Card";
 import Badge from "@/components/ui/Badge";
 import Avatar from "@/components/ui/Avatar";
+import LowAttendanceBanner from "@/components/student/LowAttendanceBanner";
 
 export default function StudentOverviewPage() {
   const [data, setData] = useState(null);
@@ -35,6 +36,7 @@ export default function StudentOverviewPage() {
   return (
     <div>
       <PageHeader title="Dashboard" description="Your attendance and course information at a glance." />
+      <LowAttendanceBanner byCourse={byCourse} />
 
       <Card className="mb-4">
         <CardBody className="flex flex-col sm:flex-row sm:items-center gap-4">
