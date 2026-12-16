@@ -1,10 +1,10 @@
 import { cn } from "@/lib/utils";
 
 const styles = {
-  Present: "bg-neutral-900 text-white",
-  Absent: "bg-white text-neutral-900 border border-neutral-900",
-  Late: "bg-neutral-200 text-neutral-800",
-  default: "bg-neutral-100 text-neutral-700",
+  Present: "bg-success/10 text-success border border-success/25",
+  Late: "bg-warning/15 text-amber-800 border border-warning/40",
+  Absent: "bg-danger/10 text-red-700 border border-danger/30",
+  default: "bg-neutral-100 text-neutral-600 border border-neutral-200",
 };
 
 export default function Badge({ children, variant = "default" }) {

@@ -44,13 +44,15 @@ export default function StudentShell({ children }) {
 
   return (
     <div className="min-h-screen bg-neutral-50">
-      <aside className="hidden lg:flex fixed inset-y-0 left-0 z-40 w-64 bg-white border-r border-neutral-200 flex-col">
-        <div className="h-16 px-5 flex items-center border-b border-neutral-200">
+            <aside className="hidden lg:flex fixed inset-y-0 left-0 z-40 w-64 bg-navy flex-col">
+        <div className="h-16 px-5 flex items-center border-b border-white/10">
           <Link href="/student/dashboard" className="flex items-center gap-3">
-            <Logo size={36} />
+            <span className="bg-white rounded-lg p-1 flex">
+              <Logo size={30} />
+            </span>
             <div className="leading-tight">
-              <p className="font-semibold text-sm">TMAS</p>
-              <p className="text-[11px] text-neutral-500">Student Portal</p>
+              <p className="font-semibold text-sm text-white">TMAS</p>
+              <p className="text-[11px] text-white/60">Student Portal</p>
             </div>
           </Link>
         </div>
@@ -63,10 +65,10 @@ export default function StudentShell({ children }) {
                 key={item.href}
                 href={item.href}
                 className={cn(
-                  "flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors",
+                  "flex items-center gap-3 px-3 py-2.5 rounded-[10px] text-sm font-medium transition-colors",
                   isActive(item.href)
-                    ? "bg-black text-white"
-                    : "text-neutral-600 hover:bg-neutral-100 hover:text-black"
+                    ? "bg-brand text-white"
+                    : "text-white/70 hover:bg-white/10 hover:text-white"
                 )}
               >
                 <Icon size={18} />
@@ -76,7 +78,7 @@ export default function StudentShell({ children }) {
           })}
         </nav>
 
-        <div className="p-4 border-t border-neutral-200 text-[11px] text-neutral-400">
+        <div className="p-4 border-t border-white/10 text-[11px] text-white/50">
           Texas College of Management & IT
         </div>
       </aside>

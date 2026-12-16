@@ -20,7 +20,7 @@ export default function Avatar({ name, photo, size = 36, className }) {
     <div
       style={style}
       className={cn(
-        "rounded-full bg-neutral-900 text-white flex items-center justify-center font-semibold",
+        "rounded-full bg-navy text-white flex items-center justify-center font-semibold",
         className
       )}
     >

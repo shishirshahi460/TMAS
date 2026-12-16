@@ -13,9 +13,9 @@ import { isClassDay, formatDays, WEEKDAYS, weekdayOf } from "@/lib/schedule";
 const STATUSES = ["Present", "Late", "Absent"];
 
 const statusStyle = {
-  Present: "bg-black text-white border-black",
-  Late: "bg-neutral-300 text-black border-neutral-300",
-  Absent: "bg-white text-black border-black",
+  Present: "bg-success text-white border-success",
+  Late: "bg-warning text-white border-warning",
+  Absent: "bg-danger text-white border-danger",
 };
 
 export default function AttendancePage() {
