@@ -10,6 +10,7 @@ import "@/models/Session";
 import { requireAuth } from "@/lib/auth";
 import { todayString } from "@/lib/date";
 import { weekdayOf } from "@/lib/schedule";
+import { catchUp } from "@/lib/autoAttendance";
 
 export const dynamic = "force-dynamic";
 
@@ -18,6 +19,8 @@ export async function GET() {
   if (error) return error;
   try {
     await connectDB();
+    await catchUp();
+
     const today = todayString();
     const isTeacher = session.role !== "admin";
 
@@ -39,6 +42,8 @@ export async function GET() {
       presentToday,
       absentToday,
       recent,
+      attAgg,
+      classCount,
       perCourse,
       todayClasses,
     ] = await Promise.all([
@@ -54,6 +59,12 @@ export async function GET() {
         .populate("course", "name")
         .populate("teacher", "name")
         .lean(),
+      Attendance.aggregate([{ $match: attFilter }, { $group: { _id: "$status", n: { $sum: 1 } } }]),
+      Attendance.aggregate([
+        { $match: attFilter },
+        { $group: { _id: { c: "$course", d: "$date", s: "$session" } } },
+        { $count: "n" },
+      ]),
       Student.aggregate([
         { $match: studentFilter },
         { $unwind: "$courses" },
@@ -81,6 +92,19 @@ export async function GET() {
         totalCourses,
         presentToday,
         absentToday,
+        attendance: (() => {
+          const c = Object.fromEntries(attAgg.map((g) => [g._id, g.n]));
+          const present = (c.Present || 0) + (c.Late || 0);
+          const absent = c.Absent || 0;
+          const total = present + absent;
+          return {
+            classes: classCount[0]?.n || 0,
+            present,
+            absent,
+            total,
+            percent: total ? Math.round((present / total) * 1000) / 10 : 0,
+          };
+        })(),
         recent: JSON.parse(JSON.stringify(recent)),
         perCourse,
         todayClasses: todayClasses

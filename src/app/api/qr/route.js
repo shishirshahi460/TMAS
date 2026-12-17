@@ -9,6 +9,7 @@ import { todayString } from "@/lib/date";
 import { getSessions } from "@/lib/sessions";
 import { isClassDay, formatDays, WEEKDAYS, weekdayOf } from "@/lib/schedule";
 import { newSecret, canManageCourse, MAX_RUN_MIN, LATE_AFTER_MIN } from "@/lib/qr";
+import { classException } from "@/lib/autoAttendance";
 
 export const dynamic = "force-dynamic";
 
@@ -45,7 +46,12 @@ export async function POST(request) {
     }
 
     const date = todayString(); // QR attendance is only for today
-    if (!isClassDay(courseDoc.scheduleDays, date)) {
+
+    const exc = await classException(course, date, sessionName);
+    if (exc?.type === "cancelled") {
+      return NextResponse.json({ success: false, error: "This class is cancelled today." }, { status: 400 });
+    }
+    if (exc?.type !== "extra" && !isClassDay(courseDoc.scheduleDays, date)) {
       return NextResponse.json(
         {
           success: false,

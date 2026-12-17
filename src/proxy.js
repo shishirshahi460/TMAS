@@ -12,6 +12,7 @@ const staffPublic = [
   "/pwa-icon",
   "/sw.js",
   "/logo.png",
+  "/api/cron/finalize",
 ];
 
 const studentPublic = [
@@ -52,7 +53,6 @@ export async function proxy(request) {
         return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
       }
       const loginUrl = new URL("/student/login", request.url);
-      // Remember a scanned QR link so the student returns to it after login
       if (pathname === "/student/scan") {
         loginUrl.searchParams.set("next", pathname + request.nextUrl.search);
       }
@@ -79,8 +79,6 @@ export async function proxy(request) {
     return NextResponse.redirect(new URL("/dashboard", request.url));
   }
 
-  // Roles and permissions are NOT checked here, because the token can be stale.
-  // The APIs check the real role from the database on every request.
   return NextResponse.next();
 }
 

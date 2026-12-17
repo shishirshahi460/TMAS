@@ -2,7 +2,16 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Users, UserCog, BookOpen, UserCheck, UserX, Loader2 } from "lucide-react";
+import {
+  Users,
+  UserCog,
+  BookOpen,
+  UserCheck,
+  UserX,
+  Loader2,
+  CalendarCheck,
+  Percent,
+} from "lucide-react";
 import {
   BarChart,
   Bar,
@@ -68,6 +77,13 @@ export default function OverviewPage() {
         <StatCard label="Absent Today" value={data.absentToday} icon={UserX} />
       </div>
 
+      <div className="grid grid-cols-2 xl:grid-cols-4 gap-4 mt-4">
+        <StatCard label="Scheduled classes" value={data.attendance.classes} icon={CalendarCheck} hint="Classes already held" />
+        <StatCard label="Present records" value={data.attendance.present} icon={UserCheck} hint="Includes late" />
+        <StatCard label="Absent records" value={data.attendance.absent} icon={UserX} />
+        <StatCard label="Attendance %" value={`${data.attendance.percent}%`} icon={Percent} hint="Attended / all student-classes" />
+      </div>
+
       {teacher && (
         <Card className="mt-6">
           <CardHeader title="Today's classes" description="From the weekly routine." />
@@ -110,7 +126,7 @@ export default function OverviewPage() {
                     <XAxis type="number" allowDecimals={false} />
                     <YAxis type="category" dataKey="name" width={110} tick={{ fontSize: 11 }} />
                     <Tooltip />
-                    <Bar dataKey="students" fill="#171717" radius={[0, 4, 4, 0]} />
+                    <Bar dataKey="students" fill="#2563EB" radius={[0, 4, 4, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>

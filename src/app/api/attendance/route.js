@@ -11,6 +11,7 @@ import { todayString } from "@/lib/date";
 import { getSessions } from "@/lib/sessions";
 import { isClassDay, formatDays, WEEKDAYS, weekdayOf } from "@/lib/schedule";
 import { sessionStudentFilter } from "@/lib/studentSessions";
+import { classException } from "@/lib/autoAttendance";
 
 export const dynamic = "force-dynamic";
 
@@ -153,7 +154,14 @@ export async function POST(request) {
     if (!courseDoc) {
       return NextResponse.json({ success: false, error: "Course not found" }, { status: 404 });
     }
-    if (!isClassDay(courseDoc.scheduleDays, date)) {
+    const exc = await classException(course, date, sessionTrim);
+    if (exc?.type === "cancelled") {
+      return NextResponse.json(
+        { success: false, error: "This class is cancelled. Remove the cancellation in Class Changes to record attendance." },
+        { status: 400 }
+      );
+    }
+    if (exc?.type !== "extra" && !isClassDay(courseDoc.scheduleDays, date)) {
       return NextResponse.json(
         {
           success: false,

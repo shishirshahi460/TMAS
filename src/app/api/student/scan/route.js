@@ -7,6 +7,8 @@ import Session from "@/models/Session";
 import { requireStudent } from "@/lib/student-auth";
 import { verifyToken } from "@/lib/qr";
 import { studentAttends } from "@/lib/studentSessions";
+import { nowNepal } from "@/lib/date";
+import { endMinutes } from "@/lib/autoAttendance";
 
 export const dynamic = "force-dynamic";
 
@@ -36,6 +38,10 @@ export async function POST(request) {
     }
 
     const sessionDef = await Session.findOne({ name: qr.session }).lean();
+    const nowN = nowNepal();
+    if (qr.date !== nowN.date || nowN.minutes >= endMinutes(sessionDef?.time)) {
+      return fail("The attendance period for this class has ended.");
+    }
     if (!studentAttends(student, qr.session, sessionDef?.shift)) {
       return fail("You are not registered for this session.", 403);
     }
