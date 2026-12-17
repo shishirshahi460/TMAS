@@ -26,6 +26,7 @@ const StudentSchema = new mongoose.Schema(
     password: { type: String, select: false },
     portalActive: { type: Boolean, default: false },
     photo: { type: String, default: "" },
+    bio: { type: String, default: "", maxlength: 200, trim: true },
   },
   { timestamps: true }
 );

@@ -38,45 +38,56 @@ export async function POST(request) {
     }
 
     const sessionDef = await Session.findOne({ name: qr.session }).lean();
+
     const nowN = nowNepal();
     if (qr.date !== nowN.date || nowN.minutes >= endMinutes(sessionDef?.time)) {
       return fail("The attendance period for this class has ended.");
     }
+
     if (!studentAttends(student, qr.session, sessionDef?.shift)) {
       return fail("You are not registered for this session.", 403);
     }
 
-    // Already recorded (by QR or by the teacher): never overwrite
     const filter = {
       student: student.id,
       course: qr.course,
       date: qr.date,
       session: qr.session,
     };
-    const existing = await Attendance.findOne(filter).lean();
-    if (existing) {
-      return NextResponse.json({
-        success: true,
-        already: true,
-        status: existing.status,
-        session: qr.session,
-        date: qr.date,
-      });
-    }
 
     const minutes = (now - qr.startedAt.getTime()) / 60_000;
     const status = minutes > qr.lateAfterMin ? "Late" : "Present";
 
+    // Same record the teacher's checkbox uses. Present, Late and manual marks are kept;
+    // only a missing or automatic-Absent record is turned into attended.
+    let existing = await Attendance.findOne(filter).lean();
+    if (existing && existing.status !== "Absent") {
+      return NextResponse.json({
+        success: true, already: true, status: existing.status, session: qr.session, date: qr.date,
+      });
+    }
+    if (existing && existing.source === "manual") {
+      // A teacher deliberately marked this student Absent: a scan does not override it
+      return NextResponse.json({
+        success: true, already: true, status: "Absent", session: qr.session, date: qr.date,
+      });
+    }
+
     try {
-      await Attendance.create({ ...filter, teacher: qr.teacher, status, source: "qr" });
+      await Attendance.updateOne(
+        { ...filter, $or: [{ status: "Absent", source: "auto" }, { status: { $exists: false } }] },
+        { $set: { status, source: "qr", teacher: qr.teacher } },
+        { upsert: true }
+      );
     } catch (e) {
       if (e.code !== 11000) throw e; // a double scan at the same instant is fine
     }
 
+    existing = await Attendance.findOne(filter).lean();
     return NextResponse.json({
       success: true,
       already: false,
-      status,
+      status: existing?.status || status,
       session: qr.session,
       date: qr.date,
     });

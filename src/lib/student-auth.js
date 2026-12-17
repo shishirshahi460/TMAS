@@ -60,6 +60,7 @@ export async function requireStudent() {
         shift: s.shift || "Morning",
         sessions: s.sessions || [],
         photo: s.photo || "",
+        bio: s.bio || "",
         courseId: list[0] ? String(list[0]._id) : null,
         courseIds: list.map((c) => String(c._id)),
         courses: list.map((c) => ({ id: String(c._id), name: c.name })),

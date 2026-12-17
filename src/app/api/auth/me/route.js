@@ -13,6 +13,7 @@ export async function GET() {
       name: session.name,
       email: session.email,
       photo: session.photo,
+      bio: session.bio,
       role: session.role,
       isSuper: session.isSuper,
       roleLabel: session.roleLabel,

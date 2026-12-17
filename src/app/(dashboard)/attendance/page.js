@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
-import { Loader2, Save, CheckCheck, CalendarX } from "lucide-react";
+import { useEffect, useState, useCallback, useRef } from "react";
+import { Loader2, CheckCheck, CalendarX, QrCode } from "lucide-react";
 import PageHeader from "@/components/ui/PageHeader";
 import { Card } from "@/components/ui/Card";
 import Button from "@/components/ui/Button";
@@ -9,14 +9,6 @@ import { Select } from "@/components/ui/Field";
 import { cn } from "@/lib/utils";
 import { todayString } from "@/lib/date";
 import { isClassDay, formatDays, WEEKDAYS, weekdayOf } from "@/lib/schedule";
-
-const STATUSES = ["Present", "Late", "Absent"];
-
-const statusStyle = {
-  Present: "bg-success text-white border-success",
-  Late: "bg-warning text-white border-warning",
-  Absent: "bg-danger text-white border-danger",
-};
 
 export default function AttendancePage() {
   const [courses, setCourses] = useState([]);
@@ -26,11 +18,11 @@ export default function AttendancePage() {
   const [sessionName, setSessionName] = useState("");
 
   const [rows, setRows] = useState([]);
-  const [alreadyRecorded, setAlreadyRecorded] = useState(false);
-  const [recordedBy, setRecordedBy] = useState(null);
   const [loading, setLoading] = useState(false);
-  const [saving, setSaving] = useState(false);
+  const [savingIds, setSavingIds] = useState([]);
+  const [bulkSaving, setBulkSaving] = useState(false);
   const [msg, setMsg] = useState({ type: "", text: "" });
+  const busy = useRef(new Set());
 
   useEffect(() => {
     fetch("/api/courses")
@@ -55,70 +47,107 @@ export default function AttendancePage() {
   const classDay = !date || !courseObj ? true : isClassDay(courseObj.scheduleDays, date);
   const sessionInfo = sessions.find((s) => s.name === sessionName);
 
-  const loadStudents = useCallback(async () => {
-    if (!course || !date || !sessionName) return;
-    setLoading(true);
-    setMsg({ type: "", text: "" });
-    const params = new URLSearchParams({ course, date, session: sessionName });
-    const res = await (await fetch(`/api/attendance?${params}`)).json();
-    setLoading(false);
-    if (!res.success) {
-      setRows([]);
-      return setMsg({ type: "error", text: res.error });
-    }
-    setRows(res.data);
-    setAlreadyRecorded(res.alreadyRecorded);
-    setRecordedBy(res.recordedBy);
-  }, [course, date, sessionName]);
+  const fetchRows = useCallback(
+    async (showSpinner) => {
+      if (!course || !date || !sessionName) return;
+      if (showSpinner) {
+        setLoading(true);
+        setMsg({ type: "", text: "" });
+      }
+      try {
+        const params = new URLSearchParams({ course, date, session: sessionName });
+        const res = await (await fetch(`/api/attendance?${params}`)).json();
+        if (!res.success) {
+          if (showSpinner) {
+            setRows([]);
+            setMsg({ type: "error", text: res.error });
+          }
+        } else {
+          // Keep the boxes the teacher is saving right now; take everything else from the server
+          setRows((old) =>
+            res.data.map((r) => {
+              const mine = old.find((o) => o._id === r._id);
+              return busy.current.has(r._id) && mine ? mine : r;
+            })
+          );
+        }
+      } catch {}
+      if (showSpinner) setLoading(false);
+    },
+    [course, date, sessionName]
+  );
 
   useEffect(() => {
-    loadStudents();
-  }, [loadStudents]);
+    fetchRows(true);
+  }, [fetchRows]);
 
-  function setStatus(id, status) {
-    setRows((rs) => rs.map((r) => (r._id === id ? { ...r, status } : r)));
-  }
+  // QR scans appear without reloading
+  useEffect(() => {
+    const id = setInterval(() => fetchRows(false), 10_000);
+    return () => clearInterval(id);
+  }, [fetchRows]);
 
-  function markAll(status) {
-    setRows((rs) => rs.map((r) => ({ ...r, status })));
-  }
+  const attended = (r) => r.status === "Present" || r.status === "Late";
 
-  const unmarked = rows.filter((r) => !r.status).length;
-  const counts = {
-    Present: rows.filter((r) => r.status === "Present").length,
-    Late: rows.filter((r) => r.status === "Late").length,
-    Absent: rows.filter((r) => r.status === "Absent").length,
-  };
-
-  async function save() {
-    setSaving(true);
-    setMsg({ type: "", text: "" });
+  async function post(payload) {
     const res = await (
       await fetch("/api/attendance", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          course,
-          date,
-          session: sessionName,
-          records: rows.map((r) => ({ student: r._id, status: r.status })),
-        }),
+        body: JSON.stringify({ course, date, session: sessionName, ...payload }),
       })
     ).json();
-    setSaving(false);
-    if (!res.success) return setMsg({ type: "error", text: res.error });
-    setMsg({
-      type: "success",
-      text: alreadyRecorded ? "Attendance corrected successfully." : "Attendance saved successfully.",
-    });
-    loadStudents();
+    return res;
   }
+
+  async function toggle(r) {
+    if (!classDay || busy.current.has(r._id)) return;
+    const present = !attended(r);
+    busy.current.add(r._id);
+    setSavingIds((s) => [...s, r._id]);
+    setMsg({ type: "", text: "" });
+    setRows((rs) =>
+      rs.map((x) => (x._id === r._id ? { ...x, status: present ? "Present" : "Absent", source: "manual" } : x))
+    );
+
+    try {
+      const res = await post({ student: r._id, present });
+      if (!res.success) {
+        setMsg({ type: "error", text: res.error });
+      }
+    } catch {
+      setMsg({ type: "error", text: "Could not save. Please try again." });
+    } finally {
+      busy.current.delete(r._id);
+      setSavingIds((s) => s.filter((x) => x !== r._id));
+      fetchRows(false);
+    }
+  }
+
+  async function markAll() {
+    const todo = rows.filter((r) => !attended(r));
+    if (todo.length === 0 || !classDay) return;
+    setBulkSaving(true);
+    setMsg({ type: "", text: "" });
+    try {
+      const res = await post({ records: todo.map((r) => ({ student: r._id, status: "Present" })) });
+      if (!res.success) setMsg({ type: "error", text: res.error });
+    } catch {
+      setMsg({ type: "error", text: "Could not save. Please try again." });
+    } finally {
+      setBulkSaving(false);
+      fetchRows(false);
+    }
+  }
+
+  const present = rows.filter(attended).length;
+  const absent = rows.length - present;
 
   return (
     <div>
       <PageHeader
         title="Attendance"
-        description="Record attendance for a class session."
+        description="Tick a student to mark Present. Students who scan the QR code are ticked automatically."
       />
 
       {courses.length === 0 ? (
@@ -157,7 +186,7 @@ export default function AttendancePage() {
             {courseObj && (
               <p className="text-xs text-neutral-500 mt-3">
                 Class days: <b>{formatDays(courseObj.scheduleDays)}</b>
-                {sessionInfo && <> &nbsp;|&nbsp; Showing <b>{sessionInfo.shift}</b> shift students</>}
+                {sessionInfo && <> &nbsp;|&nbsp; {sessionInfo.time}</>}
               </p>
             )}
           </Card>
@@ -185,13 +214,6 @@ export default function AttendancePage() {
             </div>
           )}
 
-          {alreadyRecorded && (
-            <div className="mb-4 p-3 rounded-lg border border-neutral-300 bg-neutral-100 text-sm">
-              Attendance for this session is already recorded
-              {recordedBy ? ` by ${recordedBy}` : ""}. You can change any status below and save to correct it.
-            </div>
-          )}
-
           <Card>
             {loading ? (
               <div className="flex justify-center py-16 text-neutral-500">
@@ -199,64 +221,58 @@ export default function AttendancePage() {
               </div>
             ) : rows.length === 0 ? (
               <p className="text-center text-sm text-neutral-500 py-16">
-                No {sessionInfo?.shift} shift students registered in this course.
+                No students are registered for this course and session.
               </p>
             ) : (
               <>
                 <div className="flex flex-wrap items-center justify-between gap-3 p-4 border-b border-neutral-200">
                   <p className="text-sm text-neutral-600">
-                    Present: <b>{counts.Present}</b> &nbsp;|&nbsp; Late: <b>{counts.Late}</b> &nbsp;|&nbsp; Absent: <b>{counts.Absent}</b>
-                    {unmarked > 0 && <span className="text-neutral-400"> &nbsp;|&nbsp; Not marked: {unmarked}</span>}
+                    Present: <b>{present}</b> &nbsp;|&nbsp; Absent: <b>{absent}</b>
+                    &nbsp;|&nbsp; Total: <b>{rows.length}</b>
                   </p>
-                  <Button variant="secondary" size="sm" onClick={() => markAll("Present")}>
-                    <CheckCheck size={14} /> Mark all present
+                  <Button variant="secondary" size="sm" onClick={markAll} disabled={!classDay || bulkSaving || present === rows.length}>
+                    {bulkSaving ? <Loader2 size={14} className="animate-spin" /> : <CheckCheck size={14} />}
+                    Mark all present
                   </Button>
                 </div>
 
                 <ul>
                   {rows.map((r, i) => (
-                    <li
-                      key={r._id}
-                      className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 py-3 border-b border-neutral-100 last:border-0"
-                    >
-                      <div>
-                        <p className="text-sm font-medium">
-                          {i + 1}. {r.name}
-                        </p>
-                        <p className="text-xs text-neutral-400">{r.lcid}</p>
-                      </div>
-                      <div className="flex gap-2">
-                        {STATUSES.map((s) => (
-                          <button
-                            key={s}
-                            type="button"
-                            onClick={() => setStatus(r._id, s)}
-                            className={cn(
-                              "px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors",
-                              r.status === s
-                                ? statusStyle[s]
-                                : "bg-white text-neutral-500 border-neutral-200 hover:bg-neutral-100"
-                            )}
-                          >
-                            {s}
-                          </button>
-                        ))}
-                      </div>
+                    <li key={r._id} className="border-b border-neutral-100 last:border-0">
+                      <label
+                        className={cn(
+                          "flex items-center justify-between gap-3 px-4 py-3",
+                          classDay ? "cursor-pointer hover:bg-neutral-50" : "opacity-60 cursor-not-allowed"
+                        )}
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <input
+                            type="checkbox"
+                            checked={attended(r)}
+                            disabled={!classDay}
+                            onChange={() => toggle(r)}
+                            className="w-5 h-5 accent-brand shrink-0"
+                          />
+                          <div className="min-w-0">
+                            <p className="text-sm font-medium">{i + 1}. {r.name}</p>
+                            <p className="text-xs text-neutral-400">{r.lcid}</p>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2 text-xs shrink-0">
+                          {savingIds.includes(r._id) && <Loader2 size={14} className="animate-spin text-neutral-400" />}
+                          {r.source === "qr" && attended(r) && (
+                            <span className="inline-flex items-center gap-1 text-neutral-500">
+                              <QrCode size={12} /> QR{r.status === "Late" ? " (Late)" : ""}
+                            </span>
+                          )}
+                          <span className={cn("font-medium", attended(r) ? "text-success" : "text-danger")}>
+                            {attended(r) ? "Present" : "Absent"}
+                          </span>
+                        </div>
+                      </label>
                     </li>
                   ))}
                 </ul>
-
-                <div className="flex items-center justify-end gap-3 p-4 border-t border-neutral-200">
-                  {unmarked > 0 && (
-                    <span className="text-xs text-neutral-500">
-                      Mark all {unmarked} remaining student(s) to save.
-                    </span>
-                  )}
-                  <Button onClick={save} disabled={saving || unmarked > 0 || !classDay}>
-                    <Save size={16} />
-                    {saving ? "Saving..." : alreadyRecorded ? "Update attendance" : "Save attendance"}
-                  </Button>
-                </div>
               </>
             )}
           </Card>

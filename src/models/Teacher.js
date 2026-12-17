@@ -36,6 +36,7 @@ const TeacherSchema = new mongoose.Schema(
     isActive: { type: Boolean, default: true },
     // Small JPEG data URL (resized in the browser, validated on the server)
     photo: { type: String, default: "" },
+    bio: { type: String, default: "", maxlength: 200, trim: true },
   },
   { timestamps: true }
 );

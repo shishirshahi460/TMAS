@@ -11,7 +11,7 @@ import { todayString } from "@/lib/date";
 import { getSessions } from "@/lib/sessions";
 import { isClassDay, formatDays, WEEKDAYS, weekdayOf } from "@/lib/schedule";
 import { sessionStudentFilter } from "@/lib/studentSessions";
-import { classException } from "@/lib/autoAttendance";
+import { classException, catchUp } from "@/lib/autoAttendance";
 
 export const dynamic = "force-dynamic";
 
@@ -24,13 +24,12 @@ async function canManageCourse(session, courseId) {
   return (t?.courses || []).map(String).includes(String(courseId));
 }
 
-// Students of a course that attend this session (by shift)
 function studentFilter(course, sessionDef) {
   if (!sessionDef) return { courses: course };
   return { courses: course, ...sessionStudentFilter(sessionDef.name, sessionDef.shift) };
 }
 
-// Load students of a course together with any attendance already saved for that session
+// Students of a class with the status already saved for it (QR scans appear here too)
 export async function GET(request) {
   const { error, session } = await requireAuth();
   if (error) return error;
@@ -56,18 +55,19 @@ export async function GET(request) {
       );
     }
 
-    await getSessions(); // makes sure default sessions exist
+    await catchUp();
+    await getSessions();
     const sessionDef = await Session.findOne({ name: sessionName }).lean();
 
     const records = await Attendance.find({ course, date, session: sessionName })
       .populate("teacher", "name")
       .lean();
 
-    // Show the session's shift students, plus anyone who already has a record here
     const recordedIds = records.map((r) => r.student);
     const students = await Student.find({
       $or: [studentFilter(course, sessionDef), { _id: { $in: recordedIds } }],
     })
+      .select("name lcid")
       .sort({ name: 1 })
       .lean();
 
@@ -80,28 +80,30 @@ export async function GET(request) {
         name: s.name,
         lcid: s.lcid,
         status: r?.status || null,
+        source: r?.source || null,
       };
     });
-
-    const recordedBy = records[0]?.teacher?.name || null;
 
     return NextResponse.json({
       success: true,
       data,
       alreadyRecorded: records.length > 0,
-      recordedBy,
+      recordedBy: records.find((r) => r.teacher)?.teacher?.name || null,
     });
   } catch (e) {
     return NextResponse.json({ success: false, error: e.message }, { status: 500 });
   }
 }
 
-// Save (or correct) attendance for one class session
+// Saves attendance. Two modes:
+//  - { course, date, session, student, present }  one checkbox click
+//  - { course, date, session, records: [...] }    bulk save
 export async function POST(request) {
   const { error, session } = await requireAuth();
   if (error) return error;
   try {
-    const { course, date, session: sessionName, records } = await request.json();
+    const body = await request.json();
+    const { course, date, session: sessionName } = body;
 
     if (!mongoose.isValidObjectId(course) || !DATE_RE.test(date || "") || !sessionName?.trim()) {
       return NextResponse.json(
@@ -115,18 +117,23 @@ export async function POST(request) {
         { status: 400 }
       );
     }
-    if (!Array.isArray(records) || records.length === 0) {
-      return NextResponse.json(
-        { success: false, error: "No attendance records to save" },
-        { status: 400 }
-      );
-    }
-    for (const r of records) {
-      if (!mongoose.isValidObjectId(r.student) || !STATUSES.includes(r.status)) {
-        return NextResponse.json(
-          { success: false, error: "Invalid attendance data" },
-          { status: 400 }
-        );
+
+    // Normalise both modes into one list of { student, status }
+    let records;
+    if (body.student !== undefined) {
+      if (!mongoose.isValidObjectId(body.student) || typeof body.present !== "boolean") {
+        return NextResponse.json({ success: false, error: "Invalid attendance data" }, { status: 400 });
+      }
+      records = [{ student: body.student, status: body.present ? "Present" : "Absent" }];
+    } else {
+      records = body.records;
+      if (!Array.isArray(records) || records.length === 0) {
+        return NextResponse.json({ success: false, error: "No attendance records to save" }, { status: 400 });
+      }
+      for (const r of records) {
+        if (!mongoose.isValidObjectId(r.student) || !STATUSES.includes(r.status)) {
+          return NextResponse.json({ success: false, error: "Invalid attendance data" }, { status: 400 });
+        }
       }
     }
 
@@ -140,20 +147,17 @@ export async function POST(request) {
     }
 
     const sessionTrim = sessionName.trim();
-    await getSessions(); // makes sure default sessions exist
+    await getSessions();
     const sessionDef = await Session.findOne({ name: sessionTrim }).lean();
     if (!sessionDef) {
-      return NextResponse.json(
-        { success: false, error: "Invalid class session" },
-        { status: 400 }
-      );
+      return NextResponse.json({ success: false, error: "Invalid class session" }, { status: 400 });
     }
 
-    // The course must have class on this weekday
     const courseDoc = await Course.findById(course).lean();
     if (!courseDoc) {
       return NextResponse.json({ success: false, error: "Course not found" }, { status: 404 });
     }
+
     const exc = await classException(course, date, sessionTrim);
     if (exc?.type === "cancelled") {
       return NextResponse.json(
@@ -171,12 +175,9 @@ export async function POST(request) {
       );
     }
 
-    // Every student must belong to this course and this session's shift
+    // Every student must belong to this course and session
     const ids = [...new Set(records.map((r) => String(r.student)))];
-    const valid = await Student.countDocuments({
-      _id: { $in: ids },
-      ...studentFilter(course, sessionDef),
-    });
+    const valid = await Student.countDocuments({ _id: { $in: ids }, ...studentFilter(course, sessionDef) });
     if (valid !== ids.length) {
       return NextResponse.json(
         { success: false, error: "Some students do not belong to this course or session" },
@@ -184,14 +185,35 @@ export async function POST(request) {
       );
     }
 
-    // Upsert: creates a new record, or corrects the existing one (never a duplicate)
-    const ops = records.map((r) => ({
-      updateOne: {
-        filter: { student: r.student, course, date, session: sessionTrim },
-        update: { $set: { status: r.status, teacher: session.id } },
-        upsert: true,
-      },
-    }));
+    // One record per student per class. A checkbox tick on an already-attended student
+    // (Present or Late from a QR scan) keeps the existing record instead of rewriting it.
+    const ops = records.map((r) => {
+      const filter = { student: r.student, course, date, session: sessionTrim };
+      if (r.status === "Present" && body.student !== undefined) {
+        return {
+          updateOne: {
+            filter,
+            update: [
+              {
+                $set: {
+                  status: { $cond: [{ $in: ["$status", ["Present", "Late"]] }, "$status", "Present"] },
+                  teacher: session.id,
+                  source: { $ifNull: ["$source", "manual"] },
+                },
+              },
+            ],
+            upsert: true,
+          },
+        };
+      }
+      return {
+        updateOne: {
+          filter,
+          update: { $set: { status: r.status, teacher: session.id, source: "manual" } },
+          upsert: true,
+        },
+      };
+    });
 
     const result = await Attendance.bulkWrite(ops);
 

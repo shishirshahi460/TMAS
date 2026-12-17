@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 const MAX_PHOTO_CHARS = 150_000;
 const PHOTO_RE = /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/;
 
-// Updates ONLY the logged-in student's own name and photo.
+// Updates ONLY the logged-in student's own name, photo and bio.
 export async function PUT(request) {
   const { error, student } = await requireStudent();
   if (error) return error;
@@ -20,12 +20,17 @@ export async function PUT(request) {
     if (body.name !== undefined) {
       const name = String(body.name).trim();
       if (name.length < 2 || name.length > 60) {
-        return NextResponse.json(
-          { success: false, error: "Name must be 2 to 60 characters" },
-          { status: 400 }
-        );
+        return NextResponse.json({ success: false, error: "Name must be 2 to 60 characters" }, { status: 400 });
       }
       update.name = name;
+    }
+
+    if (body.bio !== undefined) {
+      const bio = String(body.bio).trim();
+      if (bio.length > 200) {
+        return NextResponse.json({ success: false, error: "Bio can be at most 200 characters" }, { status: 400 });
+      }
+      update.bio = bio;
     }
 
     if (body.photo !== undefined) {
@@ -44,16 +49,14 @@ export async function PUT(request) {
     }
 
     await connectDB();
-    // Only name and photo are ever written.
-    const s = await Student.findByIdAndUpdate(
-      student.id,
-      { $set: update },
-      { new: true, runValidators: true }
-    )
-      .select("name photo")
+    const s = await Student.findByIdAndUpdate(student.id, { $set: update }, { new: true, runValidators: true })
+      .select("name photo bio")
       .lean();
 
-    return NextResponse.json({ success: true, user: { name: s.name, photo: s.photo || "" } });
+    return NextResponse.json({
+      success: true,
+      user: { name: s.name, photo: s.photo || "", bio: s.bio || "" },
+    });
   } catch {
     return NextResponse.json({ success: false, error: "Could not update profile" }, { status: 500 });
   }
