@@ -12,11 +12,25 @@ import { getSessions } from "@/lib/sessions";
 import { isClassDay, formatDays, WEEKDAYS, weekdayOf } from "@/lib/schedule";
 import { sessionStudentFilter } from "@/lib/studentSessions";
 import { classException, catchUp } from "@/lib/autoAttendance";
+import { percentage } from "@/lib/attendance";
 
 export const dynamic = "force-dynamic";
 
 const STATUSES = ["Present", "Absent", "Late"];
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+const EDIT_DAYS = 3; // teachers can edit a class for this many days after its date
+
+function addDays(dateStr, n) {
+  const d = new Date(`${dateStr}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+
+// Admins can always edit. Teachers only inside the time frame.
+function canEditDate(session, date) {
+  return session.role === "admin" || todayString() <= addDays(date, EDIT_DAYS);
+}
 
 async function canManageCourse(session, courseId) {
   if (session.role === "admin") return true;
@@ -73,20 +87,41 @@ export async function GET(request) {
 
     const byStudent = Object.fromEntries(records.map((r) => [String(r.student), r]));
 
+    // Overall attendance % of each student in this course (all classes, absent included)
+    const agg = await Attendance.aggregate([
+      {
+        $match: {
+          course: new mongoose.Types.ObjectId(course),
+          student: { $in: students.map((s) => s._id) },
+        },
+      },
+      { $group: { _id: { s: "$student", st: "$status" }, n: { $sum: 1 } } },
+    ]);
+    const tally = {};
+    for (const g of agg) {
+      const k = String(g._id.s);
+      tally[k] = tally[k] || { present: 0, late: 0, absent: 0 };
+      tally[k][g._id.st.toLowerCase()] = g.n;
+    }
+
     const data = students.map((s) => {
       const r = byStudent[String(s._id)];
+      const t = tally[String(s._id)] || { present: 0, late: 0, absent: 0 };
       return {
         _id: String(s._id),
         name: s.name,
         lcid: s.lcid,
         status: r?.status || null,
         source: r?.source || null,
+        overall: percentage(t.present, t.late, t.present + t.late + t.absent),
       };
     });
 
     return NextResponse.json({
       success: true,
       data,
+      editable: canEditDate(session, date),
+      editDays: EDIT_DAYS,
       alreadyRecorded: records.length > 0,
       recordedBy: records.find((r) => r.teacher)?.teacher?.name || null,
     });
@@ -115,6 +150,15 @@ export async function POST(request) {
       return NextResponse.json(
         { success: false, error: "You cannot record attendance for a future date" },
         { status: 400 }
+      );
+    }
+    if (!canEditDate(session, date)) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: `The editable time frame (${EDIT_DAYS} days) for this attendance has passed. Please contact the administration.`,
+        },
+        { status: 403 }
       );
     }
 
