@@ -1,5 +1,6 @@
 "use client";
-
+import Link from "next/link";
+import { Upload } from "lucide-react";
 import { useEffect, useState, useCallback } from "react";
 import { Plus, Pencil, Trash2, Eye, Search, Loader2, KeyRound, Wand2 } from "lucide-react";
 import PageHeader from "@/components/ui/PageHeader";
@@ -163,9 +164,17 @@ export default function StudentsPage() {
         title="Students"
         description="Register and manage student records."
         action={
-          <Button onClick={openAdd} disabled={courses.length === 0}>
-            <Plus size={16} /> Add Student
-          </Button>
+          <div className="flex gap-2">
+            <Link
+              href="/students/import"
+              className="inline-flex items-center gap-2 rounded-[10px] border border-neutral-300 bg-white px-4 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-100"
+            >
+              <Upload size={16} /> Import
+            </Link>
+            <Button onClick={openAdd} disabled={courses.length === 0}>
+              <Plus size={16} /> Add Student
+            </Button>
+          </div>
         }
       />
 
