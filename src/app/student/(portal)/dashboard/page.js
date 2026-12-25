@@ -12,6 +12,7 @@ import {
   QrCode,
   CalendarClock,
   Bell,
+  FolderOpen,
 } from "lucide-react";
 import PageHeader from "@/components/ui/PageHeader";
 import AppGrid from "@/components/ui/AppGrid";
@@ -21,6 +22,7 @@ const gridItems = [
   { label: "Routine", href: "/student/routine", icon: CalendarClock },
   { label: "Attendance", href: "/student/attendance", icon: ClipboardCheck },
   { label: "Scan QR", href: "/student/scan", icon: QrCode },
+  { label: "Materials", href: "/student/materials", icon: FolderOpen },
   { label: "Notifications", href: "/student/notifications", icon: Bell },
   { label: "Request", href: "/student/requests", icon: Send },
   { label: "Report", href: "/student/report", icon: FileBarChart },

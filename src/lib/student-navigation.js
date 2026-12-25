@@ -8,6 +8,7 @@ import {
   FileBarChart,
   QrCode,
   Bell,
+  FolderOpen,
 } from "lucide-react";
 
 export const sidebarNav = [
@@ -16,13 +17,13 @@ export const sidebarNav = [
   { label: "Routine", href: "/student/routine", icon: CalendarClock },
   { label: "Attendance", href: "/student/attendance", icon: ClipboardCheck },
   { label: "Scan QR", href: "/student/scan", icon: QrCode },
+  { label: "Materials", href: "/student/materials", icon: FolderOpen },
   { label: "Notifications", href: "/student/notifications", icon: Bell },
   { label: "Request", href: "/student/requests", icon: Send },
   { label: "Report", href: "/student/report", icon: FileBarChart },
   { label: "Profile", href: "/student/profile", icon: User },
 ];
 
-// Top navigation bar (desktop) and bottom bar (mobile). No Logout here.
 export const topNav = [
   { label: "Home", href: "/student/dashboard", icon: LayoutDashboard },
   { label: "Attendance", href: "/student/attendance", icon: ClipboardCheck },
