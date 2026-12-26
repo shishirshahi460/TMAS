@@ -14,6 +14,12 @@ import { catchUp } from "@/lib/autoAttendance";
 
 export const dynamic = "force-dynamic";
 
+function addDays(dateStr, n) {
+  const d = new Date(`${dateStr}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+
 export async function GET() {
   const { error, session } = await requireAuth();
   if (error) return error;
@@ -34,6 +40,8 @@ export async function GET() {
 
     const attFilter = oids ? { course: { $in: oids } } : {};
     const studentFilter = oids ? { courses: { $in: oids } } : {};
+    const routineFilter = { day: weekdayOf(today), ...(oids ? { course: { $in: oids } } : {}) };
+    const days = Array.from({ length: 7 }, (_, i) => addDays(today, i - 6));
 
     const [
       totalStudents,
@@ -41,9 +49,12 @@ export async function GET() {
       totalCourses,
       presentToday,
       absentToday,
+      lateToday,
       recent,
       attAgg,
       classCount,
+      chartAgg,
+      registrations,
       perCourse,
       todayClasses,
     ] = await Promise.all([
@@ -52,6 +63,7 @@ export async function GET() {
       oids ? oids.length : Course.countDocuments(),
       Attendance.countDocuments({ ...attFilter, date: today, status: { $in: ["Present", "Late"] } }),
       Attendance.countDocuments({ ...attFilter, date: today, status: "Absent" }),
+      Attendance.countDocuments({ ...attFilter, date: today, status: "Late" }),
       Attendance.find(attFilter)
         .sort({ createdAt: -1 })
         .limit(8)
@@ -65,6 +77,16 @@ export async function GET() {
         { $group: { _id: { c: "$course", d: "$date", s: "$session" } } },
         { $count: "n" },
       ]),
+      Attendance.aggregate([
+        { $match: { ...attFilter, date: { $gte: days[0], $lte: today } } },
+        { $group: { _id: { d: "$date", s: "$status" }, n: { $sum: 1 } } },
+      ]),
+      Student.find(studentFilter)
+        .select("name lcid createdAt courses")
+        .sort({ createdAt: -1 })
+        .limit(5)
+        .populate("courses", "name")
+        .lean(),
       Student.aggregate([
         { $match: studentFilter },
         { $unwind: "$courses" },
@@ -75,13 +97,18 @@ export async function GET() {
         { $project: { _id: 0, name: "$course.name", students: "$count" } },
         { $sort: { name: 1 } },
       ]),
-      isTeacher && oids.length
-        ? Routine.find({ course: { $in: oids }, day: weekdayOf(today) })
+      oids && oids.length === 0
+        ? Promise.resolve([])
+        : Routine.find(routineFilter)
             .populate("course", "name")
             .populate("session", "name time order")
-            .lean()
-        : Promise.resolve([]),
+            .lean(),
     ]);
+
+    const chart = days.map((d) => {
+      const get = (s) => chartAgg.find((g) => g._id.d === d && g._id.s === s)?.n || 0;
+      return { date: d.slice(5), present: get("Present"), late: get("Late"), absent: get("Absent") };
+    });
 
     return NextResponse.json({
       success: true,
@@ -92,6 +119,7 @@ export async function GET() {
         totalCourses,
         presentToday,
         absentToday,
+        lateToday,
         attendance: (() => {
           const c = Object.fromEntries(attAgg.map((g) => [g._id, g.n]));
           const present = (c.Present || 0) + (c.Late || 0);
@@ -105,7 +133,15 @@ export async function GET() {
             percent: total ? Math.round((present / total) * 1000) / 10 : 0,
           };
         })(),
+        chart,
         recent: JSON.parse(JSON.stringify(recent)),
+        registrations: registrations.map((s) => ({
+          _id: String(s._id),
+          name: s.name,
+          lcid: s.lcid,
+          createdAt: s.createdAt,
+          courses: (s.courses || []).map((c) => c.name).join(", "),
+        })),
         perCourse,
         todayClasses: todayClasses
           .filter((r) => r.course && r.session)

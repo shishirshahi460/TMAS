@@ -23,6 +23,8 @@ const sessionText = (s) => (s.sessions?.length ? s.sessions.join(", ") : `${s.sh
 const courseList = (s) => (s.courses?.length ? s.courses : s.course ? [s.course] : []);
 const courseText = (s) => courseList(s).map((c) => c.name).join(", ") || "-";
 
+const PAGE_SIZE = 20;
+
 export default function StudentsPage() {
   const [students, setStudents] = useState([]);
   const [courses, setCourses] = useState([]);
@@ -48,6 +50,15 @@ export default function StudentsPage() {
   const [acctForm, setAcctForm] = useState({ password: "", active: true });
   const [acctError, setAcctError] = useState("");
   const [acctSaving, setAcctSaving] = useState(false);
+
+  const [page, setPage] = useState(1);
+  const totalPages = Math.max(1, Math.ceil(students.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+
+  // Back to page 1 whenever a filter changes
+  useEffect(() => {
+    setPage(1);
+  }, [q, fCourse, fSemester, fFaculty, fSession]);
 
   const load = useCallback(async () => {
     const params = new URLSearchParams();
@@ -234,7 +245,7 @@ export default function StudentsPage() {
               </tr>
             </thead>
             <tbody>
-              {students.map((s) => (
+              {students.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE).map((s) => (
                 <tr key={s._id} className="border-b border-neutral-100 last:border-0">
                   <td className="p-4 font-medium">{s.name}</td>
                   <td className="p-4">{s.lcid}</td>
@@ -263,6 +274,23 @@ export default function StudentsPage() {
           </table>
         )}
       </Card>
+
+      {students.length > PAGE_SIZE && (
+        <div className="flex flex-wrap items-center justify-between gap-3 mt-3 text-sm text-neutral-600">
+          <span>
+            Showing {(safePage - 1) * PAGE_SIZE + 1}-{Math.min(safePage * PAGE_SIZE, students.length)} of {students.length}
+          </span>
+          <div className="flex items-center gap-2">
+            <Button variant="secondary" size="sm" disabled={safePage <= 1} onClick={() => setPage(safePage - 1)}>
+              Previous
+            </Button>
+            <span>Page {safePage} of {totalPages}</span>
+            <Button variant="secondary" size="sm" disabled={safePage >= totalPages} onClick={() => setPage(safePage + 1)}>
+              Next
+            </Button>
+          </div>
+        </div>
+      )}
 
       {/* Add / Edit */}
       <Modal open={modal} onClose={() => setModal(false)} title={editing ? "Edit Student" : "Add Student"}>
